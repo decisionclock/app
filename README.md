@@ -1,6 +1,26 @@
 # Decision Clock
 
-**TL;DR.** Decision Clock tells a warehouse manager which decisions are about to stop being possible. On the CrunchCo holiday dataset in InterSystems Supply Chain Orchestrator (SCO) it simulates the next two weeks and shows the last day on which each corrective action, such as expediting a shipment, still saves orders. Around that it gives the Monday-morning picture: which suppliers deliver late, which stock can no longer ship, which orders are already late, and whether damp weather needs attention. All four contest tasks run on native SCO features, start with three commands, and are checked by 257 automated tests against the source data.
+**TL;DR.** Decision Clock tells a warehouse manager which decisions are about to stop being possible: for each corrective action, such as asking a supplier for an earlier delivery, it shows the last day on which the action still saves orders. It runs on the CrunchCo holiday dataset in InterSystems Supply Chain Orchestrator (SCO), does all four contest tasks with native SCO features, starts with three commands, and is checked by 404 automated tests.
+
+![The first view: what to decide today, and until when each action still helps](docs/img/decisions.jpg)
+
+**In one minute**
+
+- **What to decide today.** On the contest data the first row is: ask Prairie Crunch Snacks to deliver the shipment promised for 14 December two days sooner.
+- **Until when it is worth deciding.** Decided on 11 December it avoids 9.79 late orders on average; on the 12th, 6.35; on the 13th, 1.84; on the 14th, 0.29. The window closes on 13 December. [One decision followed end to end](docs/EVIDENCE_CASE.md) shows every figure and how to recompute it.
+- **How sure that is.** The page calls it a close call: it helps in 69% of 200 simulated futures, and of the $2,439 of orders it keeps on time only $185 is in orders customers have placed; the rest is planned demand. What the supplier would charge is not in the data.
+- **Where the AI is.** The page header reads "Decision Clock AI" because a language model can optionally read a supplier's message into a form and reword a draft message. It is off by default, computes nothing, and has been tested only against a stand-in, not a real model. See [Optional AI assistance](#optional-ai-assistance).
+
+**Where to look**
+
+| Contest task | In this README | In the running stack |
+|---|---|---|
+| 1. Supplier performance KPI | [Supplier performance KPI](#1-supplier-performance-kpi) | Warehouse view, and the SCO dashboard |
+| 2. Next-expiring lot API | [Next-expiring lot API](#2-next-expiring-lot-api) | Next lot view; `GET /decisionclock/api/items/{itemId}/next-lot` |
+| 3. Humidity alerts | [Humidity alerts](#3-humidity-alerts) | Warehouse view; `GET /decisionclock/api/humidity` |
+| 4. Dashboard | [Warehouse dashboard](#4-warehouse-dashboard) | Dashboard link under Quick start |
+| Beyond the tasks | [How the clock works](#how-the-clock-works) | Decisions, What if and Customers views |
+| Bonuses | [Bonus table](#bonus-table) | |
 
 Built for the InterSystems programming contest "Holiday Rush Supply Chain" on the required image `intersystems/supplychainorchestrator-community:2026.1-1.7.3`.
 
@@ -53,6 +73,19 @@ Everything is local to the development container and repeatable from an empty vo
 - Clears the "change password at next login" flag of the built-in accounts, which otherwise makes every REST call answer 401. Passwords are not changed. Do not expose this container to a network.
 - Switches IRIS BI on for the `/csp/sc` web application, which ships with it off.
 - Adds two business hosts to the SCO production and creates the web application `/decisionclock/api`.
+
+## Try it in five minutes
+
+After the quick start, open the interface. Each step says what the contest data shows.
+
+1. **Decisions.** The headline names today's most urgent action. Red bars close within two days, blue ones can wait; each bar ends on the last day the action still saves orders.
+2. **Click the first row.** The panel gives the last day (13 December), what the action is worth, and the label *Close call*. Open **Why** for the reasoning in plain sentences.
+3. **Orders affected.** 53 orders become less likely to be late and none more likely; placed orders and planned demand are named apart.
+4. **What if this shipment comes on another day?** The link opens the *What if* view with the shipment chosen. Set the arrival to 17 December and press **Try it** (about a minute): about 405.8 orders ship late instead of 396.8, and the list shows which decisions move. Nothing is saved. With `DECISIONCLOCK_LLM_PROVIDER=mock` in `.env` a supplier's message can be pasted and read into the form instead.
+5. **Customers.** The placed orders that will be late whatever is chosen, with a draft notice for each. Nothing is sent.
+6. **Warehouse** and **Next lot.** The SCO KPIs with a link to the SCO dashboard, humidity by storage zone, and the lot of any item that ships next.
+
+To see a decision feed back, pick one of the common decisions in step 2 and record it: the SCO issue closes and the next simulation counts the action as taken. **Start over** at the bottom of the page undoes it.
 
 ## The four contest tasks
 
@@ -119,9 +152,23 @@ Any other pipeline can use the same log with one call: `do ##class(DecisionClock
 
 ## How the clock works
 
-![The first view: the verdict and the decision calendar](docs/img/monday-brief.jpg)
+```mermaid
+flowchart LR
+  data["SCO data: orders, lots, shipments, bills of materials"] --> snap["Snapshot of 11 December"]
+  snap --> twin["Warehouse twin (Embedded Python)"]
+  hist["Each supplier's past delays"] --> futures
+  twin --> futures["200 simulated futures"]
+  futures --> windows["For each action: the last day it still saves orders"]
+  windows --> issues["SCO issues, one per decision due today"]
+  windows --> page["The page: Decisions, What if, Customers"]
+  weather["Weather feed"] --> humidity["Humidity process in SCO"] --> issues
+  model["Optional language model"] -. "reads a supplier's message into a form" .-> page
+  model -. "rewords a draft message" .-> page
+```
 
-![Decision windows: each bar ends on the last day the action still works](docs/img/decision-clock.jpg)
+![A decision opened: the last day, what it is worth, how sure that is, and the reasoning](docs/img/decision-panel.jpg)
+
+![What if: a supplier's message read into the form, and what a later arrival changes](docs/img/what-if.jpg)
 
 Most supply chain views rank problems by size. This one ranks decisions by how long they stay open. Open `http://localhost:52773/decisionclock/api/ui` (the browser asks for the SCO login).
 
@@ -129,7 +176,7 @@ Most supply chain views rank problems by size. This one ranks decisions by how l
 - **Uncertainty.** Each open inbound shipment draws its delay from that supplier's own completed shipments before the snapshot (259 to 304 per supplier). Every action is judged on the same simulated futures, so a difference comes from the action and not from luck.
 - **The clock.** For each candidate action every decision day from the snapshot to the horizon is simulated, and the last one on which it still avoids at least one late order on average is its deadline. Nothing is assumed about the gain falling over time: a full search written separately in the tests must give the same days. A window need not be unbroken: the response lists every day that works (`helpfulDays`) and the days inside the window that do not (`gapDays`), and the interface cuts those out of the bar; an action that does not help today is never named as today's action. The candidates are a shortlist, not a proven best choice: at most three shipments, picked on the first 40 scenarios among shipments carrying a component an order waited for, plus one change of priority. Actions are grouped into *Decide today* (the window closes today or within the next two days, so it cannot be left for the next review), *Can wait* and *No longer helps*. Candidates: expedite one inbound shipment by two days, serve the smallest waiting orders first, or both. "No longer helps" means none of these candidates helps, not that nothing could. How much the answer changes with the seed, the number of futures and the share of planned demand is measured in [docs/STABILITY.md](docs/STABILITY.md): the first row and its deadline are the same in all 15 runs, a deadline is accurate to a day, and with placed orders only no action saves a whole order in any run. One decision is followed from the shipment to the orders and through every decision day in [docs/EVIDENCE_CASE.md](docs/EVIDENCE_CASE.md).
 - **Native issues.** Each *Decide today* row becomes one SCO issue (`SC_Data.Issue`, category `DecisionClock`). Recording the decision closes it through the SCO issue API. A later run does not reopen an issue a person closed.
-- **The first screen.** The headline names the most urgent action, the line under it says what it is worth and its last day. Placed orders and planned demand are counted apart, never added into one late figure. "Explain this decision" in the detail panel gives the reasoning in plain sentences built from the plan's own figures; no language model is involved.
+- **The first screen.** The headline names the most urgent action, the line under it says what it is worth and its last day. Placed orders and planned demand are counted apart, never added into one late figure. "Why" in the decision panel gives the reasoning in plain sentences built from the plan's own figures; no language model is involved.
 - **Humidity, shelf life and the calendar together.** Stock kept in a storage zone that has been humid appears in the same calendar as "Inspect ... before it ships", with the first day the simulation picks it and the orders that ship from it. Lots still ship in order of expiry and nothing is written off; the row says by when a look is needed. The zone data is the synthetic dataset below.
 - **Start over.** "Start over" at the bottom of the page (`POST /decisions/reset`) forgets the recorded decisions and reopens their SCO issues, for a demonstration or a decision recorded by mistake.
 - **Five views.** *Decisions* holds only the verdict and the calendar; a click on a row opens that decision, with what to record first and the reasoning, the affected orders and a draft message folded under it. *What if* tries news from a supplier. *Customers* lists the orders that will be late whatever is chosen. *Warehouse* has the SCO figures and humidity by zone. *Next lot* is the FEFO lookup. The address keeps the open view.
@@ -175,6 +222,13 @@ The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own r
 ## Optional AI assistance
 
 Off by default, and nothing depends on it: every number on the screen comes from the simulator, with or without a model.
+
+| The model does | The model does not | Checked how |
+|---|---|---|
+| Reads a supplier's message into two form fields: which shipment, which new day | Run the trial simulation, rank or compute anything | Stand-in over HTTP, both wire formats |
+| Rewords a draft to a supplier or a customer | Change a date, a quantity or an id: such a rewording is dropped and the template is shown | Stand-in over HTTP, both wire formats |
+| | Write to SCO or send anything to anyone | By construction: it has no such route |
+| | | **A real model: not tested** |
 
 What a model is used for:
 
