@@ -296,11 +296,24 @@ const API = location.pathname.replace(/\/ui\/?$/, "");
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const utc = iso => new Date(iso + "T00:00:00Z");
-const day = iso => iso ? utc(iso).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"}) : "";
+// "Sun 13 Dec"; the year is added only when it is not the year of the snapshot.
+const snapshotYear = () => String((state.plan && state.plan.asOf) || (state.overview && state.overview.asOf) || "").slice(0, 4);
+const day = iso => iso ? utc(iso).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"}) + (snapshotYear() && iso.slice(0, 4) !== snapshotYear() ? " " + iso.slice(0, 4) : "") : "";
 const shortId = id => /^[0-9a-f-]{36}$/i.test(id) ? id.slice(0, 8) : id;
 const pct = p => Math.round(p * 100) + "%";
 const one = n => (Math.round(n * 10) / 10).toString();
 const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+// Nothing on the page is a code. A state the page has no wording for is still shown as
+// words ("in_progress" becomes "in progress"), a quantity with its thousands, a server time
+// ("2026-12-11 19:02:11", UTC) as "11 Dec, 19:02 UTC", and a server error without its number.
+const words = code => String(code ?? "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+const count = n => Number(n).toLocaleString("en-US", {maximumFractionDigits: 1});
+const moment = stamp => {
+  const d = new Date(String(stamp).replace(" ", "T").slice(0, 19) + "Z");
+  return isNaN(d) ? String(stamp ?? "") : d.toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"}) + ", " + d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", timeZone: "UTC"}) + " UTC";
+};
+const plainError = text => String(text ?? "").replace(/^ERROR #\d+:\s*/, "");
 let ticket = 0;
 let state = {demand: "plan", plan: null, overview: null, selected: null};
 
@@ -314,7 +327,11 @@ const reaches = () => "avoids at least " + bar() + " on average";
 async function call(path, options) {
   const response = await fetch(API + path, Object.assign({headers: {"Content-Type": "application/json"}, credentials: "same-origin"}, options));
   const body = await response.json().catch(() => ({error: {message: "The server answered " + response.status + " without JSON."}}));
-  if (!response.ok) throw new Error(body.error ? body.error.message : "Request failed: " + response.status);
+  if (!response.ok) {
+    const e = body.error || {};
+    // An internal error carries the server's own trace: say what happened first, keep the trace as a detail.
+    throw new Error(e.code === "internal_error" ? "The server could not finish this request. Technical detail: " + plainError(e.message) : e.message ? plainError(e.message) : "The server answered " + response.status + ".");
+  }
   return body;
 }
 function fail(error) { $("error").textContent = error.message; $("error").hidden = false; }
@@ -371,7 +388,7 @@ function renderClock() {
       // Days inside the window on which the action does not reach the threshold are cut out of the bar.
       const gaps = (d.gapDays || []).map(g => `<span class="bar-gap" title="Decided on ${esc(day(g))} it ${esc(below())}" style="left:${daysBetween(p.asOf, g) / n * 100}%;width:${100 / n}%"></span>`).join("");
       track = `<span class="bar ${decided(d) ? "decided" : d.group === "decide_today" ? "closing" : ""}" style="left:${from}%;width:${width - from}%"></span>${gaps}
-        <span class="bar-label" style="left:${width}%">${decided(d) ? (d.issueChoice === "declined" ? "Declined" : "Decided") + ", SCO issue closed. The window was open until " : opensLater(d, p) ? "Too early today: decide from " + esc(day(d.helpsFrom)) + " to " : d.group === "decide_today" ? "Decide by " : "Open until "}${esc(day(d.decideBy))}${gapNote(d)}${d.issueId && !decided(d) ? ", SCO issue " + esc(d.issueStatus) : ""}</span>`;
+        <span class="bar-label" style="left:${width}%">${decided(d) ? (d.issueChoice === "declined" ? "Declined" : "Decided") + ", SCO issue closed. The window was open until " : opensLater(d, p) ? "Too early today: decide from " + esc(day(d.helpsFrom)) + " to " : d.group === "decide_today" ? "Decide by " : "Open until "}${esc(day(d.decideBy))}${gapNote(d)}${d.issueId && !decided(d) ? ", SCO issue " + esc(words(d.issueStatus)) : ""}</span>`;
     }
     const gain = d.expectedLateAvoidedIfDecidedToday;
     return `<button class="clock-row" data-open="${i}" aria-current="${state.selected === d}">
@@ -483,10 +500,14 @@ const NOT_READ = {
   quote_not_in_letter: "It could not point to the sentence of the message that gives the date, so its answer was dropped.",
   not_json: "Its answer was not in the expected form and was dropped."
 };
+// Why a model gave no answer, in words.
+const NO_ANSWER = {timeout: "it took too long", unreachable: "its service could not be reached", refusal: "it declined to answer", unavailable: "no model is set up", empty: "its answer was empty"};
+const noAnswer = reason => NO_ANSWER[reason] || (/^http_\d+$/.test(reason) ? "its service answered with error " + reason.slice(5) : words(reason) || "no reason given");
+const PROVIDERS = {anthropic: "Anthropic", openai: "OpenAI"};
 function renderAssistant() {
   const a = state.assistant;
   $("news-letter").hidden = !(a && a.available);
-  if (a && a.available) $("news-reader").textContent = a.mock ? "Read by a stand-in with fixed rules (" + a.provider + "), not by a real model." : "Read by " + a.model + " (" + a.provider + "). The message and the list of open shipments are sent to that service.";
+  if (a && a.available) $("news-reader").textContent = a.mock ? "Read by a stand-in with fixed rules, not by a real model." : "Read by " + a.model + " (" + (PROVIDERS[a.provider] || capital(words(a.provider))) + "). The message and the list of open shipments are sent to that service.";
 }
 $("news-read").onclick = async () => {
   clearError();
@@ -497,10 +518,10 @@ $("news-read").onclick = async () => {
     const r = await call("/news", {method: "POST", body: JSON.stringify({letter: $("news-text").value})});
     if (r.found && [...$("news-shipment").options].some(o => o.value === r.fields.shipmentId)) {
       $("news-shipment").value = r.fields.shipmentId; $("news-day").value = r.fields.newArrival; $("news-result").innerHTML = "";
-      out.innerHTML = "Filled in below: " + esc(r.fields.supplierName) + ", " + esc(r.fields.shipmentId) + ", now " + esc(day(r.fields.newArrival)) + " instead of " + esc(day(r.fields.committed)) +
+      out.innerHTML = "Filled in below: " + esc(r.fields.supplierName) + ", shipment " + esc(shortId(r.fields.shipmentId)) + ", now " + esc(day(r.fields.newArrival)) + " instead of " + esc(day(r.fields.committed)) +
         ". Check it against the sentence it was read from, then press Try it:<blockquote>" + esc(r.fields.quote) + "</blockquote>";
     } else {
-      out.textContent = "The message was not read into the form. " + (NOT_READ[r.rejected] || ((r.rejected || "").startsWith("no_answer") ? "The model did not answer (" + r.rejected.slice(10) + ")." : "")) + " Fill the form in by hand.";
+      out.textContent = "The message was not read into the form. " + (NOT_READ[r.rejected] || ((r.rejected || "").startsWith("no_answer") ? "The model did not answer: " + noAnswer(r.rejected.slice(10)) + "." : "")) + " Fill the form in by hand.";
     }
   } catch (error) { out.textContent = ""; fail(error); }
   $("news-read").disabled = false;
@@ -548,7 +569,7 @@ function windowText(f) {
 function renderNewsResult(r) {
   const c = r.change, news = r.arrivalOverrides[0], late = c.expectedLate, value = c.expectedLateValue;
   const diff = late.change, sign = diff > 0 ? "more" : "fewer";
-  const head = "If the shipment " + news.shipmentId + " from " + news.supplierName + " arrives on " + day(news.arrival) + " instead of " + day(news.committed) + ", about " + one(late.after) + " orders ship late instead of " + one(late.before) +
+  const head = "If shipment " + shortId(news.shipmentId) + " from " + (news.supplierName || news.supplier) + " arrives on " + day(news.arrival) + " instead of " + day(news.committed) + ", about " + one(late.after) + " orders ship late instead of " + one(late.before) +
     (diff ? " (" + one(Math.abs(diff)) + " " + sign + ")" : " (no change)") + "." +
     (value && value.change ? " In money, the late orders are worth " + money(value.after) + " instead of " + money(value.before) + "." : "");
   const moved = c.decisions.map(d => "<li>" + esc(actionTitle(d) + (d.shipment ? " (shipment promised " + day(d.shipment.committedArrival) + ")" : "")) + ": was " + esc(windowText(d.before)) + ", now " + esc(windowText(d.after)) + "</li>").join("");
@@ -583,37 +604,46 @@ function renderBrief() {
   const lost = p.notHelpedByAnyAction, placedLost = lost.filter(o => !o.planned), past = placedLost.filter(o => o.alreadyPastDue).length, plannedLost = lost.length - placedLost.length;
   const tried = p.decisions.length, single = placedLost.length === 1;
   $("nothelped").textContent = (placedLost.length ? placedLost.length + (single ? " placed order is" : " placed orders are") + " more likely than not to ship late in the simulations, and " +
-      (tried ? "none of the " + tried + " evaluated actions makes " + (single ? "it" : "them") + " noticeably less likely to" : "no action was evaluated for " + (single ? "it" : "them")) +
+      (tried === 1 ? "the one evaluated action does not make " + (single ? "it" : "them") + " noticeably less likely to" : tried ? "none of the " + tried + " evaluated actions makes " + (single ? "it" : "them") + " noticeably less likely to" : "no action was evaluated for " + (single ? "it" : "them")) +
       (past ? " (" + (past === placedLost.length ? (single ? "it is" : "all are") : past + (past === 1 ? " is" : " are")) + " already past " + (past === 1 ? "its" : "their") + " ship date)" : "") +
       ". " + (single ? "Its customer" : "Their customers") + " can be warned now; this is a forecast, not a certainty."
     : lost.length ? "Every placed order is either likely to ship on time or helped by an evaluated action." : "") +
     (plannedLost ? " Another " + plannedLost + (plannedLost === 1 ? " is" : " are") + " planned demand that no customer has placed yet." : "");
-  $("runinfo").textContent = "Simulation " + p.id + ": " + b.iterations + " possible futures in " + p.seconds + " s";
+  $("runinfo").textContent = "Simulation " + p.id + ": " + b.iterations + " possible futures in " + Math.round(p.seconds) + (Math.round(p.seconds) === 1 ? " second" : " seconds");
+  if (state.zones) renderZones(state.zones);  // the plan brings the item names
   $("assumptions").innerHTML = p.assumptions.concat(p.warnings).map(a => "<li>" + esc(a) + "</li>").join("") +
     `<li>An action is offered only if it ${esc(reaches())} across the simulated futures. One under that bar is listed as such; it may still avoid part of an order. In 9 of 10 futures no more than ${b.p90Late} orders are late; the worst had ${b.maxLate}.</li>
      <li>${p.snapshot.placedOrders} placed orders, ${p.snapshot.planOrders} planned orders, ${p.snapshot.inboundShipments} open inbound shipments, ${p.snapshot.lots} lots. Seed ${p.seed}, data fingerprint ${esc(p.snapshot.hash)}.</li>`;
   document.querySelectorAll("[data-demand]").forEach(x => x.setAttribute("aria-pressed", x.dataset.demand === state.demand));
 }
 
+// An amount in a currency: "$184,250", or "EUR 184,250" for one the page has no sign for.
+const cash = (v, currency) => (currency === "USD" ? "$" : currency ? currency + " " : "") + Math.round(Math.abs(v)).toLocaleString("en-US");
+// The state of the weather feed when there is no reading to show.
+const FEED_WORDS = {ok: "The weather feed is working", stale: "The weather feed has gone quiet", failing: "The weather feed is failing", down: "The weather feed is down", unavailable: "The weather feed has sent no readings yet"};
 function renderFacts() {
   const o = state.overview; if (!o) return;
   const facts = [
     ["Supplier shipments on time", o.suppliers.onTimeRate + "%", o.suppliers.overdueOpenShipments + " open shipments overdue. Lowest: " + o.suppliers.lowestOnTime.name + ", " + o.suppliers.lowestOnTime.onTimeRate + "%"],
     ["Stock that cannot ship", (o.stock.expired.shareOfUnits + o.stock.expiringSoon.shareOfUnits).toFixed(1) + "%", o.stock.expired.units.toLocaleString("en") + " units expired, " + o.stock.expiringSoon.units.toLocaleString("en") + " expire within " + o.stock.minShelfLifeDays + " days"],
-    ["Late sales orders", o.salesOrders.late, o.salesOrders.lateShareOfOpenOrders + "% of open orders, worth " + Math.round(o.salesOrders.lateValue).toLocaleString("en") + " " + o.salesOrders.currency],
-    ["Outdoor humidity", o.humidity.outdoorHumidity == null ? "No data" : o.humidity.outdoorHumidity + "%", o.humidity.outdoorHumidity == null ? "Weather feed: " + o.humidity.feedStatus : "Limit " + o.humidity.threshold + "%. Equal to " + o.humidity.warehouseEquivalentHumidity + "% at warehouse temperature. Active alerts: " + o.humidity.activeEpisodes.length],
+    ["Late sales orders", o.salesOrders.late, o.salesOrders.lateShareOfOpenOrders + "% of open orders, worth " + cash(o.salesOrders.lateValue, o.salesOrders.currency)],
+    ["Outdoor humidity", o.humidity.outdoorHumidity == null ? "No data" : o.humidity.outdoorHumidity + "%", o.humidity.outdoorHumidity == null ? (FEED_WORDS[o.humidity.feedStatus] || "Weather feed: " + words(o.humidity.feedStatus)) + "."
+      : "Limit " + o.humidity.threshold + "%." + (o.humidity.warehouseEquivalentHumidity == null ? "" : " Equal to " + o.humidity.warehouseEquivalentHumidity + "% at warehouse temperature.") + " Active alerts: " + o.humidity.activeEpisodes.length],
   ];
   $("tiles").innerHTML = facts.map(f => `<div><dt>${esc(f[0])}</dt><dd><b>${esc(f[1])}</b>${esc(f[2])}</dd></div>`).join("");
   $("dash").innerHTML = `These figures are SCO KPIs. <a href="${esc(o.links.dashboard)}" target="_blank" rel="noopener">Open the warehouse dashboard in SCO</a>`;
 }
 
+// An item by the name people know it by: from the stock list, else from the plan, else its code.
+const itemLabel = id => (stockItems.find(i => i.itemId === id) || {}).name || productName(id);
 function renderZones(z) {
+  state.zones = z;
   const label = {inspect: "Inspect stock", watch: "Watch", ok: "Fine", no_data: "No readings"};
   $("zones").innerHTML = `<table><caption>Inside the warehouse, by storage zone</caption>
     <tr><th>Zone</th><th class="r">Humidity now</th><th class="r">Hours above ${esc(z.threshold)}% in the last day</th><th>State</th><th>Shippable stock kept there</th></tr>${z.zones.map(x =>
     `<tr><td>${esc(x.name)}</td><td class="r">${x.humidity == null ? "" : esc(x.humidity) + "% at " + esc(x.temperature) + " °C"}</td><td class="r">${x.hoursAboveThreshold}</td>
-     <td><span class="state ${esc(x.status)}">${label[x.status]}</span></td>
-     <td>${x.exposedLots ? x.exposedLots + " lots, " + Math.round(x.exposedUnits).toLocaleString("en") + " units of " + esc(x.items.join(", ")) : x.status === "ok" ? "Not at risk" : ""}</td></tr>`).join("")}</table>
+     <td><span class="state ${esc(x.status)}">${esc(label[x.status] || capital(words(x.status)))}</span></td>
+     <td>${x.exposedLots ? x.exposedLots + " lots, " + Math.round(x.exposedUnits).toLocaleString("en") + " units of " + esc(x.items.map(itemLabel).join(", ")) : x.status === "ok" ? "Not at risk" : ""}</td></tr>`).join("")}</table>
     <p class="note" style="margin-top:8px">Zone sensors and item locations are synthetic: this project's own dataset (seed ${esc(z.dataset.seed)}), not contest data. Outdoor humidity raises the alert; the zones show which room the damp air reached. Lots are listed to be checked, never written off.</p>`;
 }
 
@@ -641,7 +671,7 @@ function gainCell(d, gain) {
   return (v > 0 ? `<b title="${money(v)} on average"><small>about</small> ${money(roughly(v))}</b><span>of orders on time</span>`
                 : `<b class="more" title="${money(v)} on average"><small>about</small> ${money(roughly(v))}</b><span>more in late orders</span>`) + count;
 }
-const productName = id => (state.plan.names && state.plan.names.products[id]) || id;
+const productName = id => (state.plan && state.plan.names && state.plan.names.products[id]) || id;
 // An order is named by who is waiting for it and until when; what is on it and its id
 // go underneath. Planned demand has no customer yet and says so.
 function orderName(r) {
@@ -713,8 +743,8 @@ function explain(d, p) {
       (d.expectedLateAvoidedOnShownDay !== undefined ? " Decided on " + day(d.helpsFrom) + ", about " + one(d.expectedLateAvoidedOnShownDay) + " fewer orders ship late." : "")
     : "The last day is " + day(d.decideBy) + ": decided later, " + (s ? "the delivery cannot be brought forward far enough (it needs at least " + s.minLeadDays + (s.minLeadDays === 1 ? " day" : " days") + " of notice)" : "too many of the orders are already late") + ", and it " + below() + ".");
   if (gapDaysText(d) && !opensLater(d, p)) lines.push("The window is not unbroken: decided on " + gapDaysText(d) + " it " + below() + ", although it reaches that on a later day.");
-  lines.push((d.ordersHelpedTotal ? d.ordersHelpedTotal + " orders become noticeably less likely to be late" : "No single order changes noticeably") +
-    (d.ordersHurtTotal ? ", and " + d.ordersHurtTotal + " become more likely to be late; both lists are on this page." : "; no order is made noticeably later."));
+  lines.push((d.ordersHelpedTotal ? (d.ordersHelpedTotal === 1 ? "1 order becomes" : d.ordersHelpedTotal + " orders become") + " noticeably less likely to be late" : "No single order changes noticeably") +
+    (d.ordersHurtTotal ? ", and " + (d.ordersHurtTotal === 1 ? "1 becomes" : d.ordersHurtTotal + " become") + " more likely to be late; both lists are on this page." : "; no order is made noticeably later."));
   if (d.difficulty && CALLS[d.difficulty.label]) {
     const checks = callChecks(d);
     lines.push(callLine(d) + (checks.length ? " Before deciding, check " + checks.join("; ") + "." : ""));
@@ -763,7 +793,7 @@ function renderDetail() {
   };
   $("d-why").innerHTML = explain(d, p).map(t => "<p>" + esc(t) + "</p>").join("");
   const h = d.shipment && d.shipment.supplierHistory;
-  $("d-ship").textContent = d.shipment ? "Shipment " + d.shipment.shipmentId + " from " + supplierName(d.shipment) + " (" + d.shipment.supplier + ") carries " + d.shipment.items.map(i => i.quantity + " " + (i.name || i.item) + " (" + i.item + ")").join(", ") + "; " + promised(d.shipment) + "." +
+  $("d-ship").textContent = d.shipment ? "Shipment " + shortId(d.shipment.shipmentId) + " from " + supplierName(d.shipment) + " carries " + listed(d.shipment.items.map(i => count(i.quantity) + " × " + (i.name || productName(i.item))), "and") + "; " + promised(d.shipment) + "." +
     (h ? " This supplier delivered late in " + pct(h.lateShare) + " of " + h.sampleSize + " past shipments" + (h.basis === "pooled" ? " (all suppliers together: its own history is too short)" : "") + "." : "") : "";
   $("d-resolve").innerHTML = d.issueId && d.issueStatus !== "closed"
     ? `<div class="picks" id="picks" aria-label="Common decisions">${suggestions(d).map(s => `<button type="button" data-choice="${s.choice}">${esc(s.text)}</button>`).join("")}<button type="button" data-other>Other…</button></div><form class="record" id="resolve" hidden><span class="switch" id="choice" role="group" aria-label="Decision"><button type="button" data-choice="accepted" aria-pressed="false">Do it</button><button type="button" data-choice="declined" aria-pressed="false">Don't</button></span><input id="note" placeholder="What did you decide?" aria-label="What did you decide?" required maxlength="500"><button class="act" id="record" disabled>Record decision</button></form><p class="note">Recording closes the SCO issue. An action you do counts from the next simulation, which starts right away.</p>`
@@ -926,7 +956,7 @@ $("detail").addEventListener("click", event => {
 // The item can be typed as a code or picked by name; the list holds what is in stock.
 let stockItems = [];
 const itemCode = text => { const t = text.trim(), hit = stockItems.find(i => i.name.toLowerCase() === t.toLowerCase() || i.itemId.toLowerCase() === t.toLowerCase()); return hit ? hit.itemId : t; };
-call("/items").then(r => { stockItems = r.items; $("f-items").innerHTML = r.items.map(i => `<option value="${esc(i.name)}">${esc(i.itemId)}</option>`).join(""); }).catch(() => {});
+call("/items").then(r => { stockItems = r.items; if (state.zones) renderZones(state.zones); $("f-items").innerHTML = r.items.map(i => `<option value="${esc(i.name)}">${esc(i.itemId)}</option>`).join(""); }).catch(() => {});
 // A recorded or forgotten decision changes the baseline of both demand modes; the one not
 // on screen is simulated again the next time it is opened.
 const otherModeIsStale = () => { state.stale = state.demand === "plan" ? "firm" : "plan"; };
@@ -941,6 +971,8 @@ $("reset").onclick = async () => {
     if (r.reset) { state.selected = null; otherModeIsStale(); loadPlan(true); }
   } catch (error) { fail(error); }
 };
+// Why a lot is not offered for a pick, in words.
+const LEFT_OUT = {expired: "expired", expires_too_soon: "too close to expiry", unknown_expiry: "with no expiry date", no_stock: "with nothing on hand", blocked: "blocked"};
 $("f-form").onsubmit = async event => {
   event.preventDefault(); clearError();
   try {
@@ -957,7 +989,7 @@ $("f-form").onsubmit = async event => {
       (r.pickPlan.length ? `<table class="orders" style="margin-top:14px"><caption>Pick ${r.requestedQuantity} × ${esc(item)} in this order</caption><tr><th>Pick</th><th>Lot</th><th class="r">Shelf life left on the ship date</th><th class="r">Take</th></tr>${r.pickPlan.map((l, i) =>
         `<tr><td>${nth(i + 1)}</td><td>Expires ${esc(day(l.expirationDate))}<small>lot ${esc(shortId(l.lotId))}</small></td><td class="r">${l.daysRemaining} days</td><td class="r">${l.quantity}</td></tr>`).join("")}
         <tr><td></td><td><b>${r.unfilledQuantity > 0 ? "Total, " + r.unfilledQuantity + " short" : "Total, covered in full"}</b></td><td></td><td class="r"><b>${covered} of ${r.requestedQuantity}</b></td></tr></table>` : "") +
-      `<p class="note" style="margin-top:12px">${r.eligibleLots} lots may ship, ${r.eligibleQuantity} units in all. Left out: ${Object.keys(x).map(k => x[k].lots + " " + k.replace(/_/g, " ").replace("expires", "expiring") + " (" + x[k].quantity + " units)").join(", ") || "none"}. ${esc((r.dataWarnings || []).join(" "))}</p>`;
+      `<p class="note" style="margin-top:12px">${r.eligibleLots} lots may ship, ${r.eligibleQuantity} units in all. Left out: ${esc(Object.keys(x).map(k => x[k].lots + " " + (LEFT_OUT[k] || words(k)) + (x[k].quantity ? " (" + count(x[k].quantity) + (x[k].quantity === 1 ? " unit)" : " units)") : "")).join(", ") || "none")}. ${esc((r.dataWarnings || []).join(" "))}</p>`;
   } catch (error) { $("f-out").innerHTML = ""; fail(error); }
 };
 
@@ -970,10 +1002,10 @@ $("f-form").onsubmit = async event => {
     const w = p.pipelines.find(x => x.pipeline === "weather");
     if (!w) return;
     $("feed").textContent = w.state === "healthy"
-      ? "Weather feed is healthy: " + w.runs + " polls, " + w.failedRuns + " failed, last success " + w.lastSuccess + " UTC."
+      ? "Weather feed is healthy: " + w.runs + (w.runs === 1 ? " poll, " : " polls, ") + w.failedRuns + " failed, last success " + moment(w.lastSuccess) + "."
       : w.state === "stale"
       ? "Weather feed has gone quiet: no poll for " + w.minutesSinceLastRun + " minutes, and one is expected every " + w.expectedIntervalMinutes + ". Humidity figures may be out of date."
-      : "Weather feed is " + w.state + ": the last " + w.consecutiveFailures + " polls failed (" + w.lastError + "). Humidity figures may be out of date.";
+      : "Weather feed is " + words(w.state) + ": the last " + (w.consecutiveFailures === 1 ? "poll" : w.consecutiveFailures + " polls") + " failed (" + plainError(w.lastError) + "). Humidity figures may be out of date.";
     $("feed").className = w.state === "healthy" ? "note" : "alert";
   }).catch(fail);
   loadPlan(false).then(() => { if (state.plan && !tourSeen() && !$("brief").hidden) startTour(); });

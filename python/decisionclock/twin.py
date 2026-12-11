@@ -105,7 +105,7 @@ class Twin:
                 "forecast": bool(order.get("forecast")),  # planned demand, not a placed order
             })
         if skipped:
-            self.warnings.append("%d order(s) left out: a product on them has no bill of materials." % skipped)
+            self.warnings.append("%s left out: a product on %s has no bill of materials." % ("1 order was" if skipped == 1 else "%d orders were" % skipped, "it" if skipped == 1 else "them"))
         self.in_scope = sum(1 for o in self.orders if o["due"] <= self.horizon)
         self.already_late = sum(1 for o in self.orders if o["due"] < self.as_of)
         self._sorted = {name: sorted(self.orders, key=key) for name, key in ORDER_POLICIES.items()}

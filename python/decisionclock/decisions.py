@@ -174,6 +174,25 @@ def inspections(twin, scenario_list, base_policy, exposed, urgent_days):
     return rows
 
 
+def counted(number, noun):
+    """A number with its noun the way a person writes it: 1 day, 2 days."""
+    return "%d %s" % (number, noun if number == 1 else noun + "s")
+
+
+def assumption_lines(expedite_days, min_lead_days, inbound_shelf_life, urgent_days, max_shipments):
+    """What the plan takes for granted, as sentences for the page."""
+    return [
+        "Supplier delays are drawn from each supplier's completed shipments before the snapshot; shipments are treated as independent.",
+        "An expedite brings a shipment forward by %s and cannot land sooner than %s after the decision." % (counted(expedite_days, "day"), counted(min_lead_days, "day")),
+        "Received components are assumed to have %s of shelf life." % counted(inbound_shelf_life, "day"),
+        "Only materials limit shipping; labour and dock capacity are not modelled.",
+        "A decision counts as urgent when its window closes within %s of the snapshot." % counted(urgent_days, "day"),
+        "Not every possible action is evaluated: at most %s offered for expediting, chosen on the first %d scenarios "
+        "among shipments that carry a component an order waited for in the first 10 of them, plus one change of priority. This is a shortlist, not a proven best choice."
+        % (counted(max_shipments, "shipment") + (" is" if max_shipments == 1 else " are"), SCREEN_ITERATIONS),
+    ]
+
+
 GROUP_RANK = {"decide_today": 0, "can_wait": 1, "no_longer_helps": 2}
 
 
@@ -368,16 +387,7 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
         # Orders likely to be late that none of the evaluated actions helps.
         "notHelpedByAnyAction": [{"orderId": o, "due": from_day(due[o]), "lateProbability": round(p, 2), "alreadyPastDue": due[o] < twin.as_of}
                                  for p, o in at_risk if p >= 0.5 and o not in helped],
-        "assumptions": [
-            "Supplier delays are drawn from each supplier's completed shipments before the snapshot; shipments are treated as independent.",
-            "An expedite brings a shipment forward by %d day(s) and cannot land sooner than %d day(s) after the decision." % (expedite_days, min_lead_days),
-            "Received components are assumed to have %d days of shelf life." % twin.inbound_shelf_life,
-            "Only materials limit shipping; labour and dock capacity are not modelled.",
-            "A decision counts as urgent when its window closes within %d day(s) of the snapshot." % urgent_days,
-            "Not every possible action is evaluated: at most %d shipments are offered for expediting, chosen on the first %d scenarios "
-            "among shipments that carry a component an order waited for in the first 10 of them, plus one change of priority. This is a shortlist, not a proven best choice."
-            % (max_shipments, SCREEN_ITERATIONS),
-        ],
+        "assumptions": assumption_lines(expedite_days, min_lead_days, twin.inbound_shelf_life, urgent_days, max_shipments),
         "warnings": list(twin.warnings),
     }
     if arrival_overrides:
