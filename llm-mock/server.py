@@ -4,14 +4,17 @@ It answers in two wire formats, the Anthropic Messages API (POST /v1/messages) a
 OpenAI-compatible chat completions API (POST /v1/chat/completions), so that both adapters
 of python/decisionclock/llm.py are exercised over real HTTP.
 
-It is not a model. It handles the one task the application sends, reading a supplier's
-message, with fixed rules: the shipment is the open shipment whose id or supplier name the
-message mentions, the date is the first date written in it. Everything it returns is
-labelled "mock". Messages containing a marker make it misbehave on purpose, to show that
-the application checks what a model says:
+It is not a model. It handles the two tasks the application sends, with fixed rules.
+Reading a supplier's message: the shipment is the open shipment whose id or supplier name
+the message mentions, the date is the first date written in it. Rewording a draft: a few
+fixed phrases are replaced, every fact stays. Everything it returns is labelled "mock".
+A marker in the supplier's message, or in the tone asked for a draft, makes it misbehave
+on purpose, to show that the application checks what a model says:
 
     [mock: invent]   names a shipment that does not exist
-    [mock: wrong]    gives a date and a quote that are not in the message
+    [mock: wrong]    gives a date and a quote that are not in the message;
+                     in a draft, promises a discount nobody offered
+    [mock: drop]     leaves the dates out of a draft
     [mock: garbage]  answers with prose, not JSON
     [mock: refuse]   declines to answer
     [mock: error]    answers HTTP 500
@@ -91,6 +94,23 @@ def read_news(task):
     return {"shipmentId": chosen["shipmentId"], "newArrival": when, "quote": sentence_with(letter, written)}
 
 
+REWORDINGS = [("Hello,", "Good afternoon,"), ("Could you deliver it by", "Would it be possible to deliver it by"),
+              ("Please let us know by", "We would be grateful for an answer by"), ("We are sorry.", "We apologise for this."),
+              ("Thank you for your patience.", "Thank you for bearing with us."), ("Thank you.", "Many thanks.")]
+
+
+def reword(task):
+    """The fixed rules for a draft: phrases swapped, facts untouched."""
+    text, tone = str(task.get("draft", "")), str(task.get("tone", "")).lower()
+    if "[mock: wrong]" in tone or "[mock: invent]" in tone:
+        return text + "\n\nAs agreed, we expect a 15% discount on shipment SHIP-INVENTED-BY-MOCK."
+    if "[mock: drop]" in tone:
+        return "Good afternoon,\n\nplease deliver sooner if you can.\n\nMany thanks."
+    for old, new in REWORDINGS:
+        text = text.replace(old, new)
+    return text
+
+
 def answer(user_text):
     """(kind, text): what the stand-in says to one user message. kind is "text" or "refusal"."""
     lowered = user_text.lower()
@@ -102,8 +122,10 @@ def answer(user_text):
         task = json.loads(user_text)
     except ValueError:
         task = None
+    if isinstance(task, dict) and task.get("task") == "reword":
+        return "text", reword(task)
     if not isinstance(task, dict) or task.get("task") != "supplier_news":
-        return "text", json.dumps({"error": "the mock only knows the task supplier_news"})
+        return "text", json.dumps({"error": "the mock only knows the tasks supplier_news and reword"})
     return "text", json.dumps(read_news(task))
 
 

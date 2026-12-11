@@ -173,7 +173,10 @@ The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own r
 
 Off by default, and nothing depends on it: every number on the screen comes from the simulator, with or without a model.
 
-What a model is used for, so far: reading a supplier's message. Paste the message under **News from a supplier** and the model fills in the two fields of the form (which open shipment, which new day) and shows the sentence it read them from. A person checks the fields and runs the trial simulation themselves.
+What a model is used for:
+
+- **Reading a supplier's message.** Paste the message under **News from a supplier** and the model fills in the two fields of the form (which open shipment, which new day) and shows the sentence it read them from. A person checks the fields and runs the trial simulation themselves.
+- **Wording a draft.** The request to a supplier for an earlier delivery, and the notice to a customer whose order is likely to ship late, are written from a template with the figures of the plan; this works with no model at all. A model may reword the draft, and its text is used only if every date, quantity and identifier is one of the plan's and none of the template's is missing. Otherwise the template is shown. A person edits the draft and sends it from their own mail.
 
 What it cannot do, by construction:
 
@@ -190,13 +193,14 @@ What it cannot do, by construction:
 
 `mock` and `mock-openai` use the `llm-mock` container: a stand-in with fixed rules that answers in the Anthropic Messages format and in the OpenAI chat completions format. It needs no key and no internet access, is labelled as a stand-in in the interface, and can be told to misbehave (`[mock: invent]`, `[mock: wrong]`, `[mock: garbage]`, `[mock: refuse]`, `[mock: error]`, `[mock: slow]` anywhere in the message) to show that a wrong answer is dropped.
 
-With a cloud provider, the pasted message and the list of open shipments (shipment id, supplier name, promised date) are sent to that provider. Nothing else is.
+With a cloud provider, two things are sent to that provider and nothing else: for a pasted message, the message and the list of open shipments (shipment id, supplier name, promised date); for a draft, the template text and its facts (the supplier or customer name, the shipment or order id, items and quantities, the dates).
 
 What is tested: both wire formats, every check and every failure, against the stand-in over HTTP, in the Python and the ObjectScript tests. **Not tested: a real model.** No request has been made to a cloud provider from this project.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/assistant` | Whether a model is set up, and which: `available`, `provider`, `model`, `mock`, `reason` |
+| POST | `/drafts` | `{"resultId", "kind": "supplier_expedite" or "customer_delay", "target": shipment id or order id, "tone"}` to `{"subject", "text", "source": "template" or "model", "facts", "rejected"}`. Nothing is sent or stored |
 | POST | `/news` | `{"letter": "..."}` (at most 4000 characters) to `{"found", "fields": {"shipmentId", "supplierName", "committed", "newArrival", "quote"}, "rejected"}`; `{"available": false}` with no model |
 
 ## Tests
@@ -205,9 +209,9 @@ What is tested: both wire formats, every check and every failure, against the st
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `tests/python` | 229 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
-| `tests/objectscript` | 70 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
-| `tests/smoke` | 81 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
+| `tests/python` | 241 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/objectscript` | 73 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
+| `tests/smoke` | 84 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
 
 ### Test report
 
@@ -215,9 +219,9 @@ Last full run: 11 December 2026, `make check` on an Apple Silicon laptop with Do
 
 | Suite | Result |
 |---|---|
-| `tests/python` | 229 of 229 passed |
-| `tests/objectscript` | 70 of 70 passed |
-| `tests/smoke` | 81 of 81 passed |
+| `tests/python` | 241 of 241 passed |
+| `tests/objectscript` | 73 of 73 passed |
+| `tests/smoke` | 84 of 84 passed |
 
 Measured in the container: a decision plan with 200 simulated futures takes about 3 seconds on placed orders and about 18 seconds with plan demand. The timings are from an Apple Silicon laptop. Not tested: running the stack on a Windows host.
 

@@ -278,6 +278,42 @@ class Assistant(unittest.TestCase):
         # No open shipment is named, so with or without a model nothing is found.
         self.assertEqual((body["found"], body["fields"]), (False, None))
 
+    def test_a_request_to_a_supplier_is_drafted_from_the_plan_people_decide_on(self):
+        _, plan = api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": "plan", "pin": False})
+        offer = next(d for d in plan["decisions"] if d["type"] == "expedite" and d["group"] != "no_longer_helps")
+        shipment = offer["shipment"]
+        status, draft = api("drafts", "POST", {"resultId": plan["id"], "kind": "supplier_expedite", "target": shipment["shipmentId"]})
+        self.assertEqual(status, 200, draft)
+        self.assertIn(draft["source"], ("template", "model"))
+        self.assertIn(shipment["shipmentId"], draft["text"])
+        # The date asked for is the promised one brought forward by the terms of the offer, in words.
+        promised, decide_by = date.fromisoformat(shipment["committedArrival"]), date.fromisoformat(offer["decideBy"])
+        wanted = max(promised.toordinal() - shipment["expediteDays"], date.fromisoformat(offer["ordersShownForDecisionOn"]).toordinal() + shipment["minLeadDays"])
+        for day in (promised, date.fromordinal(wanted), decide_by):
+            self.assertIn("%d %s %d" % (day.day, day.strftime("%B"), day.year), draft["text"])
+        self.assertEqual(draft["facts"]["supplier"], shipment["supplierName"])
+
+    def test_a_notice_to_a_customer_names_the_order_and_promises_no_date(self):
+        _, plan = api("simulations", "POST", {"iterations": 20, "seed": 7, "pin": False})
+        late = next((o for o in plan["notHelpedByAnyAction"] if not o.get("planned")), None)
+        if late is None:
+            self.skipTest("no placed order is beyond help in this run")
+        status, draft = api("drafts", "POST", {"resultId": plan["id"], "kind": "customer_delay", "target": late["orderId"]})
+        self.assertEqual(status, 200, draft)
+        self.assertIn(late["orderId"], draft["text"])
+        self.assertEqual(draft["facts"]["customer"], late["customer"])
+        if draft["source"] == "template":
+            self.assertIn("We do not have a firm new date yet", draft["text"])
+
+    def test_a_draft_needs_a_result_a_kind_and_something_to_write_about(self):
+        self.assertEqual(api("drafts", "POST", {"resultId": 1, "kind": "love_letter", "target": "x"})[1]["error"]["code"], "invalid_kind")
+        self.assertEqual(api("drafts", "POST", {"resultId": 1, "kind": "customer_delay"})[1]["error"]["code"], "missing_target")
+        status, body = api("drafts", "POST", {"resultId": 999999999, "kind": "customer_delay", "target": "x"})
+        self.assertEqual((status, body["error"]["code"]), (404, "unknown_result"))
+        _, plan = api("decisions?demand=plan")
+        status, body = api("drafts", "POST", {"resultId": plan["id"], "kind": "supplier_expedite", "target": "NO-SUCH-SHIPMENT"})
+        self.assertEqual((status, body["error"]["code"]), (404, "nothing_to_draft"))
+
     def test_a_missing_or_overlong_message_is_refused(self):
         self.assertEqual(api("news", "POST", {})[1]["error"]["code"], "missing_letter")
         self.assertEqual(api("news", "POST", {"letter": "x" * 4001})[1]["error"]["code"], "letter_too_long")

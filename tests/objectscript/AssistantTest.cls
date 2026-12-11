@@ -85,6 +85,61 @@ Method TestAMessageAboutNoOpenShipmentFindsNothing()
     do $$$AssertEquals(result.rejected, "nothing_found")
 }
 
+Parameter RESULT = 990003;
+
+/// Stores a simulation that offers an expedite of one shipment and lists one late order.
+Method StoreResult()
+{
+    set result = {"id": (..#RESULT), "asOf": "2026-12-11", "snapshot": {"demand": "unittest"},
+        "decisions": [{"type": "expedite", "group": "decide_today", "decideBy": "2026-12-13", "ordersShownForDecisionOn": "2026-12-11",
+            "shipment": {"shipmentId": "TEST-SHIPMENT-DRAFT", "supplier": "SUP-T", "supplierName": "Test Bakery", "committedArrival": "2026-12-18",
+                "items": [{"item": "ITEM-T", "name": "Test tin", "quantity": 240}], "expediteDays": 2, "minLeadDays": 1}}],
+        "notHelpedByAnyAction": [{"orderId": "TEST-ORDER-DRAFT", "due": "2026-12-14", "lateProbability": 0.9, "customer": "Test Gifts", "kits": [{"product": "Test Box", "quantity": 12}]}]}
+    set ^DecisionClock.Result(..#RESULT) = result.%ToJSON()
+}
+
+Method TestWithNoModelADraftIsTheTemplate()
+{
+    do ..StoreResult()
+    do ..Use("disabled")
+    set draft = ##class(DecisionClock.Assistant).Draft(..#RESULT, "supplier_expedite", "TEST-SHIPMENT-DRAFT")
+    do $$$AssertEquals(draft.source, "template")
+    do $$$AssertTrue(draft.text [ "Could you deliver it by 16 December 2026?", draft.text)
+    do $$$AssertTrue(draft.text [ "240 x Test tin")
+    set notice = ##class(DecisionClock.Assistant).Draft(..#RESULT, "customer_delay", "TEST-ORDER-DRAFT")
+    do $$$AssertTrue(notice.text [ "your order TEST-ORDER-DRAFT (12 x Test Box), due to ship on 14 December 2026", notice.text)
+    kill ^DecisionClock.Result(..#RESULT)
+}
+
+Method TestTheStandInRewordsADraftAndABadRewordingIsDropped()
+{
+    do ..StoreResult()
+    for provider = "mock", "mock-openai" {
+        do ..Use(provider)
+        set draft = ##class(DecisionClock.Assistant).Draft(..#RESULT, "supplier_expedite", "TEST-SHIPMENT-DRAFT")
+        do $$$AssertEquals(draft.source, "model", provider_": "_draft.rejected)
+        do $$$AssertTrue(draft.text [ "Would it be possible to deliver it by 16 December 2026?", draft.text)
+        set bad = ##class(DecisionClock.Assistant).Draft(..#RESULT, "supplier_expedite", "TEST-SHIPMENT-DRAFT", "[mock: wrong]")
+        do $$$AssertEquals(bad.source, "template")
+        do $$$AssertEquals(bad.rejected, "adds:15,SHIP-INVENTED-BY-MOCK")
+        do $$$AssertTrue(bad.text [ "Could you deliver it by 16 December 2026?")
+        set short = ##class(DecisionClock.Assistant).Draft(..#RESULT, "supplier_expedite", "TEST-SHIPMENT-DRAFT", "[mock: drop]")
+        do $$$AssertEquals(short.source, "template")
+        do $$$AssertEquals($extract(short.rejected, 1, 6), "drops:")
+    }
+    kill ^DecisionClock.Result(..#RESULT)
+}
+
+Method TestThereIsNoDraftWithoutAResultOrATarget()
+{
+    do ..StoreResult()
+    do ..Use("disabled")
+    do $$$AssertEquals(##class(DecisionClock.Assistant).Draft(990099, "supplier_expedite", "TEST-SHIPMENT-DRAFT"), "")
+    do $$$AssertEquals(##class(DecisionClock.Assistant).Draft("latest", "supplier_expedite", "TEST-SHIPMENT-DRAFT"), "")
+    do $$$AssertEquals(##class(DecisionClock.Assistant).Draft(..#RESULT, "supplier_expedite", "NO-SUCH-SHIPMENT").found, 0)
+    kill ^DecisionClock.Result(..#RESULT)
+}
+
 Method TestAModelThatCannotBeReachedIsReportedNotRaised()
 {
     do ..Use("mock")

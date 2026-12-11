@@ -26,4 +26,19 @@ ClassMethod News(letter As %String) As %DynamicObject
     return {}.%FromJSON(##class(DecisionClock.Py).CallJson("assistant", "news_json", request.%ToJSON()))
 }
 
+/// A draft of a message that follows from a stored simulation result: kind is
+/// "supplier_expedite" (target: a shipment id) or "customer_delay" (target: an order id).
+/// Written from a template with the facts of the result; reworded by the model when one is
+/// set up and its text keeps to those facts ("source" says which). Nothing is sent.
+/// Returns "" when there is no such result, and {"found": false} when the result has
+/// nothing to write about for the target.
+ClassMethod Draft(resultId As %String, kind As %String, target As %String, tone As %String = "") As %DynamicObject
+{
+    if resultId '? 1.N return ""
+    set result = ##class(DecisionClock.Simulation).Get(resultId)
+    if '$isobject(result) return ""
+    set request = {"result": (result), "kind": (kind), "target": (target), "tone": (tone), "overrides": (##class(DecisionClock.Config).LlmOverrides())}
+    return {}.%FromJSON(##class(DecisionClock.Py).CallJson("drafts", "draft_json", request.%ToJSON()))
+}
+
 }

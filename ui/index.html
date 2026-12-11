@@ -123,6 +123,9 @@
   .picks button:hover { border-color: var(--open); }
   .news select, .news input[type=date] { flex: 0 1 auto; min-width: 0; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
   .news .record { align-items: center; }
+  .draft { margin: 12px 0 4px; }
+  .draft textarea { width: 100%; max-width: 72ch; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
+  .draft select { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; max-width: 100%; }
   .news textarea { width: 100%; max-width: 72ch; margin-top: 12px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
   .news blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--rule); color: var(--ink); }
   .news #news-result p { margin: 10px 0 0; max-width: 72ch; }
@@ -233,12 +236,14 @@
         <h2 id="d-title"></h2>
         <p id="d-sub"></p>
         <details class="explain" id="d-explain"><summary>Explain this decision</summary><div id="d-why"></div><p class="note" id="d-ship"></p></details>
+        <div id="d-draft"></div>
         <div id="d-resolve"></div>
       </div>
       <div class="tables"><div id="d-helped"></div><div id="d-hurt"></div></div>
     </div>
     <p class="note" id="counts" style="margin-top:26px"></p>
     <p class="note" id="nothelped" style="margin-top:6px"></p>
+    <div id="notice"></div>
 
     <div class="facts">
       <h2>The warehouse on the snapshot day</h2>
@@ -447,6 +452,35 @@ $("news-read").onclick = async () => {
   } catch (error) { out.textContent = ""; fail(error); }
   $("news-read").disabled = false;
 };
+// A draft of the message a decision leads to. It is written from the figures of the plan on
+// the page; a person edits it and sends it from their own mail. Nothing is sent from here.
+function draftBox(holder, kind, target) {
+  const box = $(holder);
+  box.innerHTML = `<div class="draft"><button class="act quiet" type="button">${kind === "supplier_expedite" ? "Draft the request to the supplier" : "Draft the notice"}</button></div>`;
+  box.querySelector("button").onclick = async event => {
+    clearError(); event.target.disabled = true;
+    try {
+      const r = await call("/drafts", {method: "POST", body: JSON.stringify({resultId: state.plan.id, kind, target: typeof target === "function" ? target() : target})});
+      const by = r.source === "model" ? (r.mock ? "Reworded by a stand-in with fixed rules, not by a real model" : "Reworded by a model") + "; every date, quantity and id is as in the plan."
+        : "Written from a template with the figures of the plan." + (r.rejected && !r.rejected.startsWith("no_answer") ? " A model's rewording was dropped because it changed the facts." : "");
+      let out = box.querySelector(".draft-out");
+      if (!out) { out = document.createElement("div"); out.className = "draft-out"; box.querySelector(".draft").appendChild(out); }
+      out.innerHTML = `<p class="note" style="margin:10px 0 4px">To: ${esc(r.facts.supplier || r.facts.customer || "")}. Subject: ${esc(r.subject)}</p><textarea rows="11" aria-label="Draft"></textarea>
+        <div class="record"><button class="act quiet" type="button" data-copy>Copy</button><span class="note">${esc(by)} Nothing is sent from here.</span></div>`;
+      out.querySelector("textarea").value = r.text;
+      out.querySelector("[data-copy]").onclick = e => navigator.clipboard.writeText(out.querySelector("textarea").value).then(() => { e.target.textContent = "Copied"; });
+    } catch (error) { fail(error); }
+    event.target.disabled = false;
+  };
+}
+// The placed orders no evaluated action helps: their customers can be told now.
+function renderNotice() {
+  const orders = (state.plan.notHelpedByAnyAction || []).filter(o => !o.planned).slice(0, 50);
+  if (!orders.length) { $("notice").innerHTML = ""; return; }
+  $("notice").innerHTML = `<div class="draft"><select id="notice-order" aria-label="Order">${orders.map(o => `<option value="${esc(o.orderId)}">${esc(o.customer || "Customer")}, order ${esc(o.orderId)}, due ${esc(day(o.due))}</option>`).join("")}</select></div><div id="notice-draft"></div>`;
+  draftBox("notice-draft", "customer_delay", () => $("notice-order").value);
+  $("notice-order").onchange = () => { const out = $("notice-draft").querySelector(".draft-out"); if (out) out.remove(); };
+}
 function windowText(f) {
   return !f ? "not offered" : f.group === "no_longer_helps" ? "no longer helps" : (f.group === "decide_today" ? "decide by " : "can wait until ") + day(f.decideBy);
 }
@@ -474,7 +508,7 @@ $("news-form").onsubmit = async event => {
 };
 
 function renderBrief() {
-  renderInEffect(); renderNews();
+  renderInEffect(); renderNews(); renderNotice();
   const p = state.plan, b = p.baseline;
   $("asof").textContent = "Snapshot of " + day(p.asOf) + " " + p.asOf.slice(0, 4);
   renderHeadline();
@@ -632,7 +666,7 @@ function renderInspection(c, p) {
   ].map(t => "<p>" + esc(t) + "</p>").join("");
   $("d-ship").textContent = "";
   $("d-resolve").innerHTML = '<p class="note">Nothing to record here: SCO already holds the humidity issue. The lots are listed under Humidity by storage zone below and can be looked up on the Next lot page.</p>';
-  $("d-helped").innerHTML = ""; $("d-hurt").innerHTML = "";
+  $("d-helped").innerHTML = ""; $("d-hurt").innerHTML = ""; $("d-draft").innerHTML = "";
 }
 function renderDetail() {
   const d = state.selected, p = state.plan;
@@ -653,6 +687,7 @@ function renderDetail() {
     : d.issueId ? '<p class="note">Decision recorded' + (d.issueChoice === "declined" ? ": not doing this" : "") + '. The SCO issue for this action is closed.</p>' : "";
   $("d-helped").innerHTML = orderTable("Orders helped by " + actionDoing(d) + ": chance of being late", d.ordersHelped, "No order changes by 10 points or more.", actionShort(d), d.ordersHelpedTotal);
   $("d-hurt").innerHTML = orderTable("Orders made later by " + actionDoing(d), d.ordersHurt, "None.", actionShort(d), d.ordersHurtTotal);
+  if (d.shipment && d.group !== "no_longer_helps" && !decided(d)) draftBox("d-draft", "supplier_expedite", d.shipment.shipmentId); else $("d-draft").innerHTML = "";
   const form = $("resolve");
   let choice = "";
   const choose = value => {

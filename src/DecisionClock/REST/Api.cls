@@ -18,6 +18,7 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
   <Route Url="/simulations" Method="POST" Call="Simulate"/>
   <Route Url="/assistant" Method="GET" Call="Assistant"/>
   <Route Url="/news" Method="POST" Call="News"/>
+  <Route Url="/drafts" Method="POST" Call="Draft"/>
   <Route Url="/results/:id" Method="GET" Call="Result"/>
   <Route Url="/decisions" Method="GET" Call="Decisions"/>
   <Route Url="/issues/:id/resolve" Method="POST" Call="ResolveIssue"/>
@@ -311,6 +312,33 @@ ClassMethod News() As %Status
         return ..Fail(500, "internal_error", ex.DisplayString())
     }
     return ..Send(200, result)
+}
+
+/// POST /drafts - a draft of a message for a person to read, edit and send:
+/// {"resultId": 12, "kind": "supplier_expedite", "target": "<shipment id>"} or
+/// {"resultId": 12, "kind": "customer_delay", "target": "<order id>"}, optionally "tone".
+/// Nothing is sent or stored.
+ClassMethod Draft() As %Status
+{
+    try {
+        set text = %request.Content
+        if $isobject(text) set text = text.Read(100000)
+        set body = $select($zstrip(text, "<>W") = "": {}, 1: {}.%FromJSON(text))
+    } catch ex {
+        return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    }
+    if '$isobject(body) || 'body.%IsA("%DynamicObject") return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    if (body.kind '= "supplier_expedite") && (body.kind '= "customer_delay") return ..Fail(400, "invalid_kind", "kind must be 'supplier_expedite' or 'customer_delay'.")
+    if body.target = "" return ..Fail(400, "missing_target", "target, a shipment id or an order id, is required.")
+    if $length(body.tone) > 200 return ..Fail(400, "tone_too_long", "tone must be at most 200 characters.")
+    try {
+        set draft = ##class(DecisionClock.Assistant).Draft(body.resultId, body.kind, body.target, body.tone)
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    if draft = "" return ..Fail(404, "unknown_result", "There is no simulation result with id '"_body.resultId_"'.")
+    if 'draft.found return ..Fail(404, "nothing_to_draft", "Simulation "_body.resultId_" has nothing to write about for '"_body.target_"'.")
+    return ..Send(200, draft)
 }
 
 ClassMethod Send(status As %Integer, body As %DynamicObject) As %Status
