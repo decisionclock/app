@@ -1,0 +1,28 @@
+# Private working files: never publish (owner notes, strategy, Claude Code settings)
+/*_AI_TZ*.md
+/docs/PROGRESS.md
+/docs/drafts/
+/CLAUDE.md
+/.claude/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Downloaded contest data and vendored starter repos (fetched by scripts, not committed)
+/data/contest/
+/vendor/
+
+# Build and tool output
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.DS_Store
+
+# Web gateway runtime state
+/webgateway/durable/
+/docs/SCO_NOTES.md

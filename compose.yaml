@@ -1,0 +1,55 @@
+# Decision Clock local stack: SCO Community Edition + InterSystems Web Gateway.
+# Derived from intersystems-community/sco-community-setup-example (MIT).
+name: decisionclock
+
+services:
+  # A fresh named volume is owned by root; IRIS runs as irisowner and must own its data directory.
+  volume-init:
+    image: containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
+    user: root
+    entrypoint: ["/bin/sh", "-c", "chown irisowner:irisowner /external"]
+    volumes:
+      - sco-data:/external
+
+  sco:
+    image: containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
+    hostname: sco
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${SCO_SUPERSERVER_PORT:-1972}:1972"
+    volumes:
+      - sco-data:/external
+      - ./:/opt/decisionclock:ro
+    environment:
+      - ISC_DATA_DIRECTORY=/external/dur
+
+  # Synthetic, deterministic weather feed in Open-Meteo format (standard library only).
+  # No host port: only the SCO container talks to it.
+  weather-mock:
+    image: python:3.12-alpine
+    hostname: weather-mock
+    command: ["python", "/app/server.py"]
+    environment:
+      - WEATHER_AS_OF=${DECISIONCLOCK_AS_OF:-2026-12-11}
+    volumes:
+      - ./weather-mock:/app:ro
+
+  webgateway:
+    image: containers.intersystems.com/intersystems/webgateway:2026.1
+    init: true
+    hostname: webgateway
+    depends_on:
+      - sco
+    ports:
+      - "127.0.0.1:${SCO_WEB_PORT:-52773}:80"
+    environment:
+      - ISC_DATA_DIRECTORY=/webgateway-shared/durable
+      - ISC_CSP_CONF_FILE=/webgateway-shared/CSP.conf
+      - ISC_CSP_INI_FILE=/webgateway-shared/CSP.ini
+    volumes:
+      - ./webgateway:/webgateway-shared
+
+volumes:
+  sco-data:
