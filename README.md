@@ -174,19 +174,19 @@ The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own r
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `tests/python` | 173 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
-| `tests/objectscript` | 52 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
-| `tests/smoke` | 72 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
+| `tests/python` | 183 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/objectscript` | 55 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
+| `tests/smoke` | 73 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
 
 ### Test report
 
-Last full run: 11 December 2026, from an empty volume (`make up && make bootstrap && make bootstrap && make check`) on Linux amd64 in CI; the same suites pass on an Apple Silicon laptop with Docker Desktop. Bootstrap is run twice on purpose, to prove a repeat does not break or duplicate anything.
+Last full run: 11 December 2026, `make check` on an Apple Silicon laptop with Docker Desktop. On every push CI runs the quick start from an empty volume on Linux amd64 (`make up && make bootstrap && make bootstrap && make check`). Bootstrap is run twice on purpose, to prove a repeat does not break or duplicate anything.
 
 | Suite | Result |
 |---|---|
-| `tests/python` | 173 of 173 passed |
-| `tests/objectscript` | 52 of 52 passed |
-| `tests/smoke` | 72 of 72 passed |
+| `tests/python` | 183 of 183 passed |
+| `tests/objectscript` | 55 of 55 passed |
+| `tests/smoke` | 73 of 73 passed |
 
 Measured in the container: a decision plan with 200 simulated futures takes about 3 seconds on placed orders and about 18 seconds with plan demand. The timings are from an Apple Silicon laptop. Not tested: running the stack on a Windows host.
 
