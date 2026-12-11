@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The whole quick start from the README on Linux amd64, from an empty data volume.
+  linux:
+    name: Linux amd64, full stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Environment
+        run: |
+          uname -a
+          docker version --format 'docker {{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}'
+          docker compose version
+          python3 --version
+          df -h /
+
+      - name: Start the stack
+        run: make up
+
+      - name: Bootstrap
+        run: make bootstrap
+
+      - name: Bootstrap again (must be safe to repeat)
+        run: make bootstrap
+
+      - name: Check
+        run: make check
+
+      - name: Container state and logs
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=200
+
+      - name: Stop the stack
+        if: always()
+        run: make reset
+
+  # GitHub-hosted Windows runners cannot run Linux containers, so this job covers what
+  # a Windows checkout can break: line endings, the shell scripts, the compose file
+  # and the Python modules.
+  windows:
+    name: Windows, checkout and Python
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The runner's default, and the usual Git for Windows setting.
+      - name: Check out with core.autocrlf=true
+        run: git config --global core.autocrlf true
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: No CRLF line endings in the working tree
+        run: |
+          git ls-files --eol | awk '{print $1, $2}' | sort | uniq -c
+          bad=$(git ls-files --eol | grep -E 'w/(crlf|mixed)' || true)
+          if [ -n "$bad" ]; then
+            echo "Files checked out with CRLF line endings:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "No tracked file was checked out with CRLF line endings."
+
+      - name: Shell scripts parse
+        if: ${{ !cancelled() }}
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+            echo "ok $script"
+          done
+
+      - name: Compose file is valid
+        if: ${{ !cancelled() }}
+        run: docker compose config -q
+
+      - name: Python unit tests
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s tests/python
