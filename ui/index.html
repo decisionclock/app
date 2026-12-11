@@ -501,7 +501,7 @@ $("news-form").onsubmit = async event => {
   const p = state.plan, q = p.params || {}, body = {demand: state.demand, pin: false, arrivalOverrides: {[$("news-shipment").value]: $("news-day").value}};
   // The same futures as the plan on the page: only the news differs.
   for (const name of ["iterations", "seed", "horizon", "expediteDays", "minLeadDays", "threshold", "forecastShare"]) if (q[name] !== undefined) body[name] = q[name];
-  $("news-run").disabled = true; $("news-result").innerHTML = '<p class="note">Simulating, up to a minute…</p>';
+  $("news-run").disabled = true; $("news-result").innerHTML = '<p class="note">Simulating twice, with and without the news: about a minute…</p>';
   try { renderNewsResult(await call("/simulations", {method: "POST", body: JSON.stringify(body)})); }
   catch (error) { $("news-result").innerHTML = ""; fail(error); }
   $("news-run").disabled = false;

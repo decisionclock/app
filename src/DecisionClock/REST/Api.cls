@@ -128,6 +128,10 @@ ClassMethod Ui() As %Status
 /// POST /simulations - runs the warehouse twin and the Decision Clock on the current SCO data.
 /// Body (all optional): horizon, demand (firm|plan), forecastShare, iterations, seed,
 /// expediteDays, minLeadDays, threshold. Answers 201 with the stored result.
+/// Seconds the web gateway is asked to wait for a simulation. The largest request allowed,
+/// 1000 futures with planned demand and news from a supplier, took about four minutes on a laptop.
+Parameter RUNTIMEOUT = 600;
+
 ClassMethod Simulate() As %Status
 {
     try {
@@ -140,6 +144,8 @@ ClassMethod Simulate() As %Status
     if '$isobject(params) || 'params.%IsA("%DynamicObject") return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
     set problem = ##class(DecisionClock.Simulation).Validate(params)
     if problem '= "" return ..Fail(400, $piece(problem, "|", 1), $piece(problem, "|", 2))
+    // A large run takes minutes: ask the web gateway to wait for this response.
+    set %response.Timeout = ..#RUNTIMEOUT
     try {
         set body = ##class(DecisionClock.Simulation).Run(params)
     } catch ex {
