@@ -19,7 +19,7 @@ import csv_snapshot  # noqa: E402
 from decisionclock import decisions, montecarlo  # noqa: E402
 from decisionclock.twin import Twin  # noqa: E402
 from test_sco_api import api  # noqa: E402
-from test_clock_bruteforce import last_helpful_day  # noqa: E402
+from test_clock_bruteforce import helpful_days, last_helpful_day  # noqa: E402
 
 DATA = os.path.join(ROOT, "data", "contest")
 AS_OF = "2026-12-11"
@@ -132,6 +132,12 @@ class Simulations(unittest.TestCase):
                     search["policy"] = decision["orderPolicy"]
                 first, last = last_helpful_day(twin, scenario_list, **search)
                 self.assertEqual((decision["helpsFrom"], decision["decideBy"]), (first and date.fromordinal(first).isoformat(), last and date.fromordinal(last).isoformat()), (demand, decision["type"]))
+                # Every day drawn as open is a day the full search found helpful; the rest of the window is a gap.
+                helpful = helpful_days(twin, scenario_list, **search)
+                self.assertEqual(decision["helpfulDays"], [date.fromordinal(day).isoformat() for day in helpful], (demand, decision["type"]))
+                self.assertEqual(decision["gapDays"], [date.fromordinal(day).isoformat() for day in range(first or 0, (last or -1) + 1) if day not in helpful], (demand, decision["type"]))
+                self.assertEqual(decision["helpsToday"], first == twin.as_of, (demand, decision["type"]))
+                self.assertIn(decision["difficulty"]["label"], ("clear", "close_call", "trade_off", "none"))
 
     def test_no_order_an_open_action_helps_is_listed_as_not_helped(self):
         _, body = api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": "plan", "pin": False})

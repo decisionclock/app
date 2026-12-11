@@ -420,6 +420,31 @@ class DecisionClock(unittest.TestCase):
     def test_same_seed_gives_the_same_plan(self):
         self.assertEqual(clock()[1], clock()[1])
 
+    def test_every_day_of_an_unbroken_window_is_listed(self):
+        decision, _ = clock()
+        self.assertEqual(decision["helpfulDays"], ["2026-12-%d" % day for day in range(11, 19)])
+        self.assertEqual(decision["gapDays"], [])
+        self.assertTrue(decision["helpsToday"])
+
+    def test_a_day_inside_the_window_that_does_not_reach_the_threshold_is_a_gap(self):
+        twin = Twin(slipped())
+        days = decisions.helpful_days(twin, [2, 0.5, 2, 1, 0], 1.0)
+        self.assertEqual(days, [twin.as_of, twin.as_of + 2, twin.as_of + 3])
+
+    def test_the_gain_is_also_given_for_the_day_the_orders_are_shown_for(self):
+        decision, _ = clock()
+        self.assertEqual(decision["ordersShownForDecisionOn"], "2026-12-11")
+        self.assertEqual((decision["expectedLateAvoidedOnShownDay"], decision["lateValueAvoidedOnShownDay"]), (1, 500))
+
+    def test_an_action_that_no_longer_helps_has_no_helpful_day(self):
+        result = decisions.plan(Twin(slipped("2026-12-19")), ON_TIME, iterations=5, seed=1)
+        self.assertTrue(all(d["helpfulDays"] == [] and d["gapDays"] == [] and not d["helpsToday"] for d in result["decisions"]))
+
+    def test_the_limits_of_the_search_are_stated(self):
+        stated = " ".join(clock()[1]["assumptions"])
+        self.assertIn("Not every possible action", stated)
+        self.assertIn(str(decisions.SCREEN_ITERATIONS), stated)
+
     def test_assumptions_are_stated(self):
         self.assertTrue(clock()[1]["assumptions"])
 

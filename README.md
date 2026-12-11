@@ -125,7 +125,7 @@ Most supply chain views rank problems by size. This one ranks decisions by how l
 
 - **The twin.** `python/decisionclock/twin.py` replays the warehouse day by day from the snapshot date: inbound shipments arrive, lots that no longer meet the 21-day rule drop out, and each kit order ships only when every component on its bill of materials is there, first expired first out. Only materials limit shipping; the data has no labour or dock capacity.
 - **Uncertainty.** Each open inbound shipment draws its delay from that supplier's own completed shipments before the snapshot (259 to 304 per supplier). Every action is judged on the same simulated futures, so a difference comes from the action and not from luck.
-- **The clock.** For each candidate action every decision day from the snapshot to the horizon is simulated, and the last one on which it still avoids at least one late order on average is its deadline. Nothing is assumed about the gain falling over time: a full search written separately in the tests must give the same days. Actions are grouped into *Decide today* (the window closes today or within the next two days, so it cannot be left for the next review), *Can wait* and *No longer helps*. Candidates: expedite one inbound shipment by two days, serve the smallest waiting orders first, or both. "No longer helps" means none of these candidates helps, not that nothing could.
+- **The clock.** For each candidate action every decision day from the snapshot to the horizon is simulated, and the last one on which it still avoids at least one late order on average is its deadline. Nothing is assumed about the gain falling over time: a full search written separately in the tests must give the same days. A window need not be unbroken: the response lists every day that works (`helpfulDays`) and the days inside the window that do not (`gapDays`), and the interface cuts those out of the bar; an action that does not help today is never named as today's action. The candidates are a shortlist, not a proven best choice: at most three shipments, picked on the first 40 scenarios among shipments carrying a component an order waited for, plus one change of priority. Actions are grouped into *Decide today* (the window closes today or within the next two days, so it cannot be left for the next review), *Can wait* and *No longer helps*. Candidates: expedite one inbound shipment by two days, serve the smallest waiting orders first, or both. "No longer helps" means none of these candidates helps, not that nothing could.
 - **Native issues.** Each *Decide today* row becomes one SCO issue (`SC_Data.Issue`, category `DecisionClock`). Recording the decision closes it through the SCO issue API. A later run does not reopen an issue a person closed.
 - **The first screen.** The headline names the most urgent action, the line under it says what it is worth and its last day. Placed orders and planned demand are counted apart, never added into one late figure. "Explain this decision" in the detail panel gives the reasoning in plain sentences built from the plan's own figures; no language model is involved.
 - **Humidity, shelf life and the calendar together.** Stock kept in a storage zone that has been humid appears in the same calendar as "Inspect ... before it ships", with the first day the simulation picks it and the orders that ship from it. Lots still ship in order of expiry and nothing is written off; the row says by when a look is needed. The zone data is the synthetic dataset below.
@@ -174,7 +174,7 @@ The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own r
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `tests/python` | 183 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/python` | 188 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
 | `tests/objectscript` | 55 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
 | `tests/smoke` | 73 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
 
@@ -184,7 +184,7 @@ Last full run: 11 December 2026, `make check` on an Apple Silicon laptop with Do
 
 | Suite | Result |
 |---|---|
-| `tests/python` | 183 of 183 passed |
+| `tests/python` | 188 of 188 passed |
 | `tests/objectscript` | 55 of 55 passed |
 | `tests/smoke` | 73 of 73 passed |
 

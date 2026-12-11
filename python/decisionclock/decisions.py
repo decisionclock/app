@@ -73,11 +73,15 @@ def gains_by_day(twin, scenario_list, baseline, action, base_policy=None):
     return [total / len(scenario_list) for total in avoided]
 
 
+def helpful_days(twin, gains, threshold):
+    """The decision days on which the gain reaches the threshold. gains[0] is the snapshot day."""
+    return [twin.as_of + offset for offset, gain in enumerate(gains) if gain >= threshold]
+
+
 def decision_window(twin, scenario_list, baseline, action, threshold, base_policy=None):
     """(first, last) decision day on which the action reaches the threshold, or (None, None).
-    The action need not reach it on every day in between."""
-    gains = gains_by_day(twin, scenario_list, baseline, action, base_policy)
-    helpful = [twin.as_of + offset for offset, gain in enumerate(gains) if gain >= threshold]
+    The action need not reach it on every day in between: see helpful_days."""
+    helpful = helpful_days(twin, gains_by_day(twin, scenario_list, baseline, action, base_policy), threshold)
     return (helpful[0], helpful[-1]) if helpful else (None, None)
 
 
@@ -274,7 +278,9 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
     helped = set()  # every order an action that still works helps, not only the listed ones
     for action in actions:
         gain_today, result_today = improvement(twin, scenario_list, baseline, dict(action, decideOn=twin.as_of), base_policy)
-        first_day, last_day = decision_window(twin, scenario_list, baseline, action, threshold, base_policy)
+        gains = gains_by_day(twin, scenario_list, baseline, action, base_policy)
+        helpful = helpful_days(twin, gains, threshold)
+        first_day, last_day = (helpful[0], helpful[-1]) if helpful else (None, None)
         # Which orders gain or lose is shown for a decision taken today, or, when the action
         # only starts to help later, on the first day it does.
         shown_day, result_shown = twin.as_of, result_today
@@ -299,6 +305,11 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
             "group": group,
             "helpsFrom": from_day(first_day),
             "decideBy": from_day(last_day),
+            # The window is not always unbroken: only these days reach the threshold, and the
+            # days between the first and the last that do not are listed apart.
+            "helpfulDays": [from_day(day) for day in helpful],
+            "gapDays": [from_day(day) for day in range(first_day, last_day + 1) if day not in helpful] if helpful else [],
+            "helpsToday": first_day == twin.as_of,
             "expectedLateAvoidedIfDecidedToday": round(gain_today, 2),
             "expectedLateWithAction": round(sum(result_today["late"]) / len(scenario_list), 2),
             "lateValueAvoidedIfDecidedToday": round(base_value - late_value(result_today), 2),
@@ -306,6 +317,8 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
             "expectedLateValueWithAction": round(late_value(result_today), 2),
             # The lists hold the LISTED_ORDERS most affected orders; the totals count them all.
             "ordersShownForDecisionOn": from_day(shown_day),
+            "expectedLateAvoidedOnShownDay": round(gains[shown_day - twin.as_of], 2),
+            "lateValueAvoidedOnShownDay": round(base_value - late_value(result_shown), 2),
             "ordersHelpedTotal": len(helped_orders),
             "ordersHurtTotal": len(hurt_orders),
             "ordersHelped": [{"orderId": o, "lateProbabilityBefore": round(base_probability[o], 2), "lateProbabilityAfter": round(probability.get(o, 0.0), 2)}
@@ -345,6 +358,9 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
             "Received components are assumed to have %d days of shelf life." % twin.inbound_shelf_life,
             "Only materials limit shipping; labour and dock capacity are not modelled.",
             "A decision counts as urgent when its window closes within %d day(s) of the snapshot." % urgent_days,
+            "Not every possible action is evaluated: at most %d shipments are offered for expediting, chosen on the first %d scenarios "
+            "among shipments that carry a component an order waited for in the first 10 of them, plus one change of priority. This is a shortlist, not a proven best choice."
+            % (max_shipments, SCREEN_ITERATIONS),
         ],
         "warnings": list(twin.warnings),
     }

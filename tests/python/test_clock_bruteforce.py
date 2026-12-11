@@ -53,8 +53,8 @@ def total_late(twin, scenario_list, moved=None, policy="due_date", policy_from=N
     return total  # whole orders over all scenarios: compared without rounding
 
 
-def last_helpful_day(twin, scenario_list, shipment=None, days=0, lead=0, policy=None, threshold=THRESHOLD):
-    """(first, last) decision day on which the action avoids at least `threshold` late orders."""
+def helpful_days(twin, scenario_list, shipment=None, days=0, lead=0, policy=None, threshold=THRESHOLD):
+    """Every decision day on which the action avoids at least `threshold` late orders."""
     nothing = total_late(twin, scenario_list)
     helpful = []
     for day in range(twin.as_of, twin.horizon + 1):
@@ -62,6 +62,12 @@ def last_helpful_day(twin, scenario_list, shipment=None, days=0, lead=0, policy=
         late = total_late(twin, scenario_list, moved, policy or "due_date", day if policy else None)
         if nothing - late >= threshold * len(scenario_list):
             helpful.append(day)
+    return helpful
+
+
+def last_helpful_day(twin, scenario_list, shipment=None, days=0, lead=0, policy=None, threshold=THRESHOLD):
+    """(first, last) of those days, or (None, None)."""
+    helpful = helpful_days(twin, scenario_list, shipment, days, lead, policy, threshold)
     return (helpful[0], helpful[-1]) if helpful else (None, None)
 
 
@@ -99,6 +105,11 @@ class AgainstFullSearch(unittest.TestCase):
                 self.assertEqual((offered[sid]["helpsFrom"], offered[sid]["decideBy"]), (from_day(first), from_day(last)), "case %d %s" % (number, sid))
                 self.assertNotEqual(offered[sid]["group"], "no_longer_helps")
                 offered_late += first > twin.as_of
+                # Every day the row is drawn as open is a day the full search found helpful.
+                helpful = helpful_days(twin, scenario_list, sid, days, lead)
+                self.assertEqual(offered[sid]["helpfulDays"], [from_day(day) for day in helpful], "case %d %s" % (number, sid))
+                self.assertEqual(offered[sid]["gapDays"], [from_day(day) for day in range(first, last + 1) if day not in helpful], "case %d %s" % (number, sid))
+                self.assertEqual(offered[sid]["helpsToday"], first == twin.as_of, "case %d %s" % (number, sid))
         self.assertGreater(offered_late, 0)  # including actions that only start to help later
 
 

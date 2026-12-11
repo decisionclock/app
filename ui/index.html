@@ -78,6 +78,7 @@
   .bar.check { background: repeating-linear-gradient(135deg, var(--open) 0 8px, #8585f2 8px 16px); }
   .bar.check.closing { background: repeating-linear-gradient(135deg, var(--closing) 0 8px, #ff8b95 8px 16px); }
   .bar.decided { background: #c3c7e3; border-right-color: #9197bd; }
+  .bar-gap { position: absolute; top: 50%; height: 28px; margin-top: -14px; background: repeating-linear-gradient(135deg, #fff 0 5px, #e3e5f1 5px 10px); }
   .bar-label { position: absolute; top: 50%; transform: translateY(-50%); font-size: 13px; white-space: nowrap; padding-left: 10px; color: var(--ink); }
   .shut-line { position: absolute; top: 50%; left: 0; right: 0; border-top: 2px dashed var(--shut); }
   .shut-label { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); background: var(--panel); padding: 0 8px; font-size: 13px; color: var(--soft); }
@@ -298,8 +299,10 @@ function renderClock() {
       // The window normally opens today; an action that only starts to help later opens then.
       const from = opensLater(d, p) ? daysBetween(p.asOf, d.helpsFrom) / n * 100 : 0;
       const width = (daysBetween(p.asOf, d.decideBy) + 1) / n * 100;
-      track = `<span class="bar ${decided(d) ? "decided" : d.group === "decide_today" ? "closing" : ""}" style="left:${from}%;width:${width - from}%"></span>
-        <span class="bar-label" style="left:${width}%">${decided(d) ? (d.issueChoice === "declined" ? "Declined" : "Decided") + ", SCO issue closed. The window was open until " : opensLater(d, p) ? "Too early today: decide from " + esc(day(d.helpsFrom)) + " to " : d.group === "decide_today" ? "Decide by " : "Open until "}${esc(day(d.decideBy))}${d.issueId && !decided(d) ? ", SCO issue " + esc(d.issueStatus) : ""}</span>`;
+      // Days inside the window on which the action does not reach the threshold are cut out of the bar.
+      const gaps = (d.gapDays || []).map(g => `<span class="bar-gap" title="Deciding on ${esc(day(g))} does not save a whole order" style="left:${daysBetween(p.asOf, g) / n * 100}%;width:${100 / n}%"></span>`).join("");
+      track = `<span class="bar ${decided(d) ? "decided" : d.group === "decide_today" ? "closing" : ""}" style="left:${from}%;width:${width - from}%"></span>${gaps}
+        <span class="bar-label" style="left:${width}%">${decided(d) ? (d.issueChoice === "declined" ? "Declined" : "Decided") + ", SCO issue closed. The window was open until " : opensLater(d, p) ? "Too early today: decide from " + esc(day(d.helpsFrom)) + " to " : d.group === "decide_today" ? "Decide by " : "Open until "}${esc(day(d.decideBy))}${gapNote(d)}${d.issueId && !decided(d) ? ", SCO issue " + esc(d.issueStatus) : ""}</span>`;
     }
     const gain = d.expectedLateAvoidedIfDecidedToday;
     return `<button class="clock-row" data-open="${i}" aria-current="${state.selected === d}">
@@ -324,6 +327,9 @@ function renderClock() {
 
 // True when deciding today does not yet reach the threshold but a later day does.
 function opensLater(d, p) { return d.helpsFrom && d.helpsFrom > p.asOf; }
+// The days inside the window that do not work, in words; empty for an unbroken window.
+function gapDaysText(d) { return (d.gapDays || []).map(day).join(", "); }
+function gapNote(d) { return (d.gapDays || []).length ? " (not on " + esc(gapDaysText(d)) + ")" : ""; }
 
 // A row whose SCO issue is closed has been decided: it no longer counts as urgent.
 function decided(d) { return d.issueId && d.issueStatus === "closed"; }
@@ -347,10 +353,12 @@ function inspectLine(p) {
 }
 function renderHeadline() {
   const p = state.plan;
-  const todo = p.decisions.filter(d => d.group === "decide_today" && !decided(d)), urgent = todo.length, open = p.decisions.filter(d => d.group === "can_wait").length;
+  const closing = p.decisions.filter(d => d.group === "decide_today" && !decided(d));
+  const todo = closing.filter(d => !opensLater(d, p)), soon = closing.filter(d => opensLater(d, p)), urgent = todo.length, open = p.decisions.filter(d => d.group === "can_wait").length;
   const done = p.decisions.filter(d => d.group === "decide_today" && decided(d)).length;
   const top = todo[0];
   $("headline").textContent = top ? "Today: " + actionTitle(top).charAt(0).toLowerCase() + actionTitle(top).slice(1) + "."
+    : soon.length ? "Nothing to decide today. " + actionTitle(soon[0]) + " starts to help on " + day(soon[0].helpsFrom) + " and stops on " + day(soon[0].decideBy) + "."
     : done ? "Today's decisions are recorded."
     : open ? "Nothing to decide today. " + (open === 1 ? "One window is" : open + " windows are") + " still open."
     : "Nothing you can decide today would save an order.";
@@ -479,8 +487,10 @@ function explain(d, p) {
   lines.push("If this is decided today, about " + one(d.expectedLateAvoidedIfDecidedToday) + " fewer orders ship late: " + one(b.expectedLate) + " if nothing changes, " + one(d.expectedLateWithAction) + " with this action." +
     moneyLine(d, p));
   lines.push(d.group === "no_longer_helps" ? "Whichever day it is decided on, it saves less than one order, so it is not worth a decision."
-    : opensLater(d, p) ? "It does not help yet: decided between " + day(d.helpsFrom) + " and " + day(d.decideBy) + " it saves at least one order, before and after that it does not."
+    : opensLater(d, p) ? "It does not help yet: decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + " it saves at least one order" + (gapDaysText(d) ? ", except on " + gapDaysText(d) : "") + "; before and after that it does not." +
+      (d.expectedLateAvoidedOnShownDay !== undefined ? " Decided on " + day(d.helpsFrom) + ", about " + one(d.expectedLateAvoidedOnShownDay) + " fewer orders ship late." : "")
     : "The last day is " + day(d.decideBy) + ": decided later, " + (s ? "the delivery cannot be brought forward far enough (it needs at least " + s.minLeadDays + (s.minLeadDays === 1 ? " day" : " days") + " of notice)" : "too many of the orders are already late") + ", and it saves less than one order.");
+  if (gapDaysText(d) && !opensLater(d, p)) lines.push("The window is not unbroken: decided on " + gapDaysText(d) + " it does not save a whole order, although it does on a later day.");
   lines.push((d.ordersHelpedTotal ? d.ordersHelpedTotal + " orders become noticeably less likely to be late" : "No single order changes noticeably") +
     (d.ordersHurtTotal ? ", and " + d.ordersHurtTotal + " become more likely to be late; both lists are on this page." : "; no order is made noticeably later."));
   lines.push("These are averages over " + b.iterations + " simulations of the next two weeks, each with supplier delays drawn from past deliveries. They show what is likely, not what is certain." +
@@ -508,7 +518,7 @@ function renderDetail() {
   if (d.type === "inspect") return renderInspection(d, p);
   $("d-title").textContent = actionTitle(d);
   $("d-sub").textContent = (d.group === "no_longer_helps" ? "On no decision day from today on does this save a whole order."
-      : opensLater(d, p) ? "Decided today this does not save a whole order; it does if decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + ". The orders below are for a decision on " + day(d.helpsFrom) + "."
+      : opensLater(d, p) ? "Decided today this does not save a whole order; it does if decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + (gapDaysText(d) ? ", except on " + gapDaysText(d) : "") + ". The orders below are for a decision on " + day(d.helpsFrom) + "."
       : d.group === "decide_today" ? "The last day this still works is " + day(d.decideBy) + "."
       : "This can wait: it still works if decided by " + day(d.decideBy) + ".");
   $("d-why").innerHTML = explain(d, p).map(t => "<p>" + esc(t) + "</p>").join("");
