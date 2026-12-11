@@ -261,6 +261,28 @@ class SupplierNews(unittest.TestCase):
         self.assertEqual(sorted(s["shipmentId"] for s in body["openShipments"]), sorted(twin.inbound))
 
 
+class Assistant(unittest.TestCase):
+    """The optional model. Off by default; with a provider set in .env these still hold."""
+
+    def test_the_settings_say_whether_a_model_is_set_up_and_never_show_a_key(self):
+        status, body = api("assistant")
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(body), ["available", "mock", "model", "provider", "reason"])
+        self.assertIsInstance(body["available"], bool)
+
+    def test_a_message_is_read_or_the_form_stays_manual(self):
+        _, settings = api("assistant")
+        status, body = api("news", "POST", {"letter": "Season's greetings! Our office is closed on 25 December."})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["available"], settings["available"])
+        # No open shipment is named, so with or without a model nothing is found.
+        self.assertEqual((body["found"], body["fields"]), (False, None))
+
+    def test_a_missing_or_overlong_message_is_refused(self):
+        self.assertEqual(api("news", "POST", {})[1]["error"]["code"], "missing_letter")
+        self.assertEqual(api("news", "POST", {"letter": "x" * 4001})[1]["error"]["code"], "letter_too_long")
+
+
 class ResolveIssue(unittest.TestCase):
     def test_unknown_issue_and_missing_note(self):
         self.assertEqual(api("issues/%s/resolve" % quote("DC|expedite|NOPE", safe=""), "POST", {"note": "done"})[0], 404)

@@ -16,6 +16,8 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
   <Route Url="/overview" Method="GET" Call="Overview"/>
   <Route Url="/suppliers" Method="GET" Call="Suppliers"/>
   <Route Url="/simulations" Method="POST" Call="Simulate"/>
+  <Route Url="/assistant" Method="GET" Call="Assistant"/>
+  <Route Url="/news" Method="POST" Call="News"/>
   <Route Url="/results/:id" Method="GET" Call="Result"/>
   <Route Url="/decisions" Method="GET" Call="Decisions"/>
   <Route Url="/issues/:id/resolve" Method="POST" Call="ResolveIssue"/>
@@ -273,6 +275,42 @@ ClassMethod HumidityRefresh() As %Status
         return ..Fail(500, "internal_error", ex.DisplayString())
     }
     return ..Send(200, body)
+}
+
+/// GET /assistant - whether the optional language model is set up, and which one. No key.
+ClassMethod Assistant() As %Status
+{
+    try {
+        set body = ##class(DecisionClock.Assistant).Settings()
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// POST /news - reads a supplier's message, {"letter": "..."}, into the fields of a trial
+/// run: which open shipment, which new day. It only reads: to see what the news changes,
+/// send the fields to POST /simulations as arrivalOverrides. With no model set up the
+/// answer is {"available": false} and the form is filled in by hand.
+ClassMethod News() As %Status
+{
+    try {
+        set text = %request.Content
+        if $isobject(text) set text = text.Read(100000)
+        set body = $select($zstrip(text, "<>W") = "": {}, 1: {}.%FromJSON(text))
+    } catch ex {
+        return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    }
+    if '$isobject(body) || 'body.%IsA("%DynamicObject") return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    set letter = $zstrip(body.letter, "<>W")
+    if letter = "" return ..Fail(400, "missing_letter", "letter, the text of the supplier's message, is required.")
+    if $length(letter) > ##class(DecisionClock.Assistant).#MAXLETTER return ..Fail(400, "letter_too_long", "The message must be at most "_##class(DecisionClock.Assistant).#MAXLETTER_" characters.")
+    try {
+        set result = ##class(DecisionClock.Assistant).News(letter)
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, result)
 }
 
 ClassMethod Send(status As %Integer, body As %DynamicObject) As %Status

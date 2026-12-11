@@ -15,6 +15,7 @@
       <Resource Name="DecisionClock.Pipeline.PKG"/>
       <Resource Name="DecisionClock.REST.PKG"/>
       <Resource Name="DecisionClock.Twin.PKG"/>
+      <Resource Name="DecisionClock.Assistant.CLS"/>
       <Resource Name="DecisionClock.Config.CLS"/>
       <Resource Name="DecisionClock.Delivery.CLS"/>
       <Resource Name="DecisionClock.Fefo.CLS"/>

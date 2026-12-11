@@ -24,9 +24,23 @@ services:
       - ./:/opt/decisionclock:ro
     environment:
       - ISC_DATA_DIRECTORY=/external/dur
+      # Optional AI assistance, off by default. See "Optional AI assistance" in the README.
+      - DECISIONCLOCK_LLM_PROVIDER=${DECISIONCLOCK_LLM_PROVIDER:-}
+      - DECISIONCLOCK_LLM_MODEL=${DECISIONCLOCK_LLM_MODEL:-}
+      - DECISIONCLOCK_LLM_BASE_URL=${DECISIONCLOCK_LLM_BASE_URL:-}
+      - DECISIONCLOCK_LLM_API_KEY=${DECISIONCLOCK_LLM_API_KEY:-}
 
   # Synthetic, deterministic weather feed in Open-Meteo format (standard library only).
   # No host port: only the SCO container talks to it.
+  # A stand-in for a language model API, with fixed rules: for demos and tests of the optional
+  # AI assistance without a key or internet access. Used only when the provider is "mock".
+  llm-mock:
+    image: python:3.12-alpine
+    hostname: llm-mock
+    command: ["python", "/app/server.py"]
+    volumes:
+      - ./llm-mock:/app:ro
+
   weather-mock:
     image: python:3.12-alpine
     hostname: weather-mock

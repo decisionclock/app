@@ -168,15 +168,46 @@ Native SCO KPIs created by Decision Clock, readable at `/api/SC/scbi/v1/kpi/valu
 
 The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own routes compute rates from the raw counts and show one decimal.
 
+
+## Optional AI assistance
+
+Off by default, and nothing depends on it: every number on the screen comes from the simulator, with or without a model.
+
+What a model is used for, so far: reading a supplier's message. Paste the message under **News from a supplier** and the model fills in the two fields of the form (which open shipment, which new day) and shows the sentence it read them from. A person checks the fields and runs the trial simulation themselves.
+
+What it cannot do, by construction:
+
+- It computes nothing and ranks nothing. `POST /news` returns form fields; the trial run is a separate request the person makes.
+- It writes nothing to SCO and sends nothing to anyone.
+- Its answer is kept only if the shipment is one of those on their way, the date exists and is within 60 days of the snapshot, and the quoted sentence is literally in the message. Anything else is dropped and the form stays manual. The message is treated as untrusted text: an instruction hidden in it can at most fill in the same two fields.
+
+| Variable (in `.env`) | Meaning |
+|---|---|
+| `DECISIONCLOCK_LLM_PROVIDER` | empty (off), `anthropic`, `openai` (any OpenAI-compatible server), `mock` or `mock-openai` |
+| `DECISIONCLOCK_LLM_MODEL` | model id; defaults to `claude-opus-5-5` for `anthropic`, required for `openai` |
+| `DECISIONCLOCK_LLM_BASE_URL` | where the API is, for an OpenAI-compatible server or a proxy |
+| `DECISIONCLOCK_LLM_API_KEY` | the key. It stays in the environment of the `sco` container: it is not stored in the database, returned by the API, logged or sent to the browser |
+
+`mock` and `mock-openai` use the `llm-mock` container: a stand-in with fixed rules that answers in the Anthropic Messages format and in the OpenAI chat completions format. It needs no key and no internet access, is labelled as a stand-in in the interface, and can be told to misbehave (`[mock: invent]`, `[mock: wrong]`, `[mock: garbage]`, `[mock: refuse]`, `[mock: error]`, `[mock: slow]` anywhere in the message) to show that a wrong answer is dropped.
+
+With a cloud provider, the pasted message and the list of open shipments (shipment id, supplier name, promised date) are sent to that provider. Nothing else is.
+
+What is tested: both wire formats, every check and every failure, against the stand-in over HTTP, in the Python and the ObjectScript tests. **Not tested: a real model.** No request has been made to a cloud provider from this project.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/assistant` | Whether a model is set up, and which: `available`, `provider`, `model`, `mock`, `reason` |
+| POST | `/news` | `{"letter": "..."}` (at most 4000 characters) to `{"found", "fields": {"shipmentId", "supplierName", "committed", "newArrival", "quote"}, "rejected"}`; `{"available": false}` with no model |
+
 ## Tests
 
 `make check` needs a running, bootstrapped stack and runs:
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `tests/python` | 201 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
-| `tests/objectscript` | 65 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
-| `tests/smoke` | 78 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
+| `tests/python` | 229 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/objectscript` | 70 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
+| `tests/smoke` | 81 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
 
 ### Test report
 
@@ -184,9 +215,9 @@ Last full run: 11 December 2026, `make check` on an Apple Silicon laptop with Do
 
 | Suite | Result |
 |---|---|
-| `tests/python` | 201 of 201 passed |
-| `tests/objectscript` | 65 of 65 passed |
-| `tests/smoke` | 78 of 78 passed |
+| `tests/python` | 229 of 229 passed |
+| `tests/objectscript` | 70 of 70 passed |
+| `tests/smoke` | 81 of 81 passed |
 
 Measured in the container: a decision plan with 200 simulated futures takes about 3 seconds on placed orders and about 18 seconds with plan demand. The timings are from an Apple Silicon laptop. Not tested: running the stack on a Windows host.
 
@@ -218,6 +249,7 @@ Things worth knowing:
 | `data/synthetic/zone-humidity/` | Synthetic zone humidity dataset and its description |
 | `python/decisionclock/` | Calculation modules for Embedded Python |
 | `weather-mock/` | Synthetic weather feed |
+| `llm-mock/` | Stand-in for a language model API, for the optional AI assistance |
 | `ui/` | The single-page interface, served by the REST class |
 | `tools/` | Snapshot builder from the CSV files (second route for tests) and a local proxy for interface work |
 | `tests/` | The three test suites |

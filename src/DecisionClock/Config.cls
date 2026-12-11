@@ -69,6 +69,19 @@ ClassMethod WarehouseTemperature() As %String
     return $get(^DecisionClock.Config("warehouseTemperature"), 18)
 }
 
+/// Settings of the optional language model that take precedence over the environment of the
+/// container: {"provider", "model", "baseUrl"}, each only when set. The API key is not a
+/// setting: it is read from the environment by python/decisionclock/llm.py and nowhere else.
+ClassMethod LlmOverrides() As %DynamicObject
+{
+    set overrides = {}
+    for name = "provider", "model", "baseUrl" {
+        set value = $get(^DecisionClock.Config("llm", name))
+        if value '= "" do overrides.%Set(name, value)
+    }
+    return overrides
+}
+
 /// Snapshot date as YYYY-MM-DD.
 ClassMethod AsOf() As %String
 {

@@ -123,6 +123,8 @@
   .picks button:hover { border-color: var(--open); }
   .news select, .news input[type=date] { flex: 0 1 auto; min-width: 0; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
   .news .record { align-items: center; }
+  .news textarea { width: 100%; max-width: 72ch; margin-top: 12px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
+  .news blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--rule); color: var(--ink); }
   .news #news-result p { margin: 10px 0 0; max-width: 72ch; }
   .news #news-result ul { margin: 6px 0 0; padding-left: 18px; }
   .news #news-result li { color: var(--ink); font-size: 14px; }
@@ -211,6 +213,11 @@
 
     <details class="news" id="news">
       <summary>News from a supplier: what if a shipment comes on another day?</summary>
+      <div id="news-letter" hidden>
+        <textarea id="news-text" rows="4" maxlength="4000" aria-label="The supplier's message" placeholder="Paste the supplier's message here to have the form filled in from it"></textarea>
+        <div class="record"><button class="act quiet" type="button" id="news-read">Read the message</button><span class="note" id="news-reader"></span></div>
+        <p class="note" id="news-read-result" aria-live="polite"></p>
+      </div>
       <form class="record" id="news-form">
         <select id="news-shipment" aria-label="Shipment" required></select>
         <label class="note" for="news-day">now arrives on</label>
@@ -408,6 +415,38 @@ function renderNews() {
   if (!$("news-day").value && select.selectedOptions[0]) $("news-day").value = select.selectedOptions[0].dataset.committed;
   $("news-result").innerHTML = "";
 }
+// The optional model only fills the form in from a pasted message: a person checks the two
+// fields against the quoted sentence and presses "Try it" themselves.
+const NOT_READ = {
+  nothing_found: "It found no shipment on its way with a new date in this message.",
+  unknown_shipment: "It named a shipment that is not on its way, so its answer was dropped.",
+  invalid_date: "It gave a date that does not exist, so its answer was dropped.",
+  date_out_of_range: "It gave a date before the snapshot day or more than 60 days after it, so its answer was dropped.",
+  quote_not_in_letter: "It could not point to the sentence of the message that gives the date, so its answer was dropped.",
+  not_json: "Its answer was not in the expected form and was dropped."
+};
+function renderAssistant() {
+  const a = state.assistant;
+  $("news-letter").hidden = !(a && a.available);
+  if (a && a.available) $("news-reader").textContent = a.mock ? "Read by a stand-in with fixed rules (" + a.provider + "), not by a real model." : "Read by " + a.model + " (" + a.provider + "). The message and the list of open shipments are sent to that service.";
+}
+$("news-read").onclick = async () => {
+  clearError();
+  const out = $("news-read-result");
+  if (!$("news-text").value.trim()) { out.textContent = "Paste a message first."; return; }
+  $("news-read").disabled = true; out.textContent = "Reading…";
+  try {
+    const r = await call("/news", {method: "POST", body: JSON.stringify({letter: $("news-text").value})});
+    if (r.found && [...$("news-shipment").options].some(o => o.value === r.fields.shipmentId)) {
+      $("news-shipment").value = r.fields.shipmentId; $("news-day").value = r.fields.newArrival; $("news-result").innerHTML = "";
+      out.innerHTML = "Filled in below: " + esc(r.fields.supplierName) + ", " + esc(r.fields.shipmentId) + ", now " + esc(day(r.fields.newArrival)) + " instead of " + esc(day(r.fields.committed)) +
+        ". Check it against the sentence it was read from, then press Try it:<blockquote>" + esc(r.fields.quote) + "</blockquote>";
+    } else {
+      out.textContent = "The message was not read into the form. " + (NOT_READ[r.rejected] || ((r.rejected || "").startsWith("no_answer") ? "The model did not answer (" + r.rejected.slice(10) + ")." : "")) + " Fill the form in by hand.";
+    }
+  } catch (error) { out.textContent = ""; fail(error); }
+  $("news-read").disabled = false;
+};
 function windowText(f) {
   return !f ? "not offered" : f.group === "no_longer_helps" ? "no longer helps" : (f.group === "decide_today" ? "decide by " : "can wait until ") + day(f.decideBy);
 }
@@ -789,6 +828,7 @@ $("f-form").onsubmit = async event => {
 };
 
 (async () => {
+  call("/assistant").then(a => { state.assistant = a; renderAssistant(); }).catch(() => {});
   try { state.overview = await call("/overview"); $("f-date").value = state.overview.asOf; renderFacts(); } catch (error) { fail(error); }
   call("/humidity/zones").then(renderZones).catch(fail);
   call("/pipelines").then(p => {
