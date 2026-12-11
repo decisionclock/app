@@ -43,7 +43,7 @@
   .hero .act.quiet { border-color: var(--tape); color: #fff; border-radius: 999px; padding: 8px 18px; }
   .hero :focus-visible { outline-color: var(--tape); }
   .lead.wide { max-width: 30ch; }
-  #fefo .lead { color: var(--ink); font-size: 44px; letter-spacing: -1px; margin-top: 34px; }
+  #fefo .lead, #whatif .lead, #customers .lead { color: var(--ink); font-size: 44px; letter-spacing: -1px; margin-top: 34px; }
   .sub { color: var(--soft); margin: 0 0 22px; max-width: 74ch; }
   .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 26px; }
   .switch { display: inline-flex; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 3px; }
@@ -155,7 +155,8 @@
   .state.inspect { background: var(--closing); color: #fff; }
   .state.watch { background: var(--tape); }
 
-  .facts { margin-top: 44px; border-top: 2px solid var(--ink); padding-top: 18px; }
+  .facts { margin-top: 34px; }
+  .foot { margin-top: 44px; border-top: 2px solid var(--ink); padding-top: 4px; }
   .facts dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin: 12px 0 14px; }
   .facts dt { color: var(--soft); font-size: 13px; }
   .facts dd { margin: 2px 0 0; font-size: 13px; color: var(--soft); }
@@ -182,7 +183,10 @@
   <h1>Decision Clock</h1>
   <span class="date" id="asof"></span>
   <nav role="tablist">
-    <button role="tab" data-view="brief" aria-selected="true">Monday brief</button>
+    <button role="tab" data-view="brief" aria-selected="true">Decisions</button>
+    <button role="tab" data-view="whatif" aria-selected="false">What if</button>
+    <button role="tab" data-view="customers" aria-selected="false">Customers</button>
+    <button role="tab" data-view="warehouse" aria-selected="false">Warehouse</button>
     <button role="tab" data-view="fefo" aria-selected="false">Next lot</button>
   </nav>
   <button class="help" id="tour-open">Show me around</button>
@@ -214,8 +218,23 @@
       <span><i style="background:repeating-linear-gradient(135deg, var(--closing) 0 4px, #ff8b95 4px 8px);margin-right:3px"></i><i style="background:repeating-linear-gradient(135deg, var(--open) 0 4px, #8585f2 4px 8px)"></i>Striped: inspect before the first pick</span>
     </div>
 
-    <details class="news" id="news">
-      <summary>News from a supplier: what if a shipment comes on another day?</summary>
+
+    <div class="detail" id="detail" hidden>
+      <div>
+        <h2 id="d-title"></h2>
+        <p id="d-sub"></p>
+        <details class="explain" id="d-explain"><summary>Explain this decision</summary><div id="d-why"></div><p class="note" id="d-ship"></p></details>
+        <div id="d-draft"></div>
+        <div id="d-resolve"></div>
+      </div>
+      <div class="tables"><div id="d-helped"></div><div id="d-hurt"></div></div>
+    </div>
+  </section>
+
+  <section id="whatif" hidden>
+    <p class="lead wide">What if a shipment comes on another day?</p>
+    <p class="sub" id="news-none" hidden>There is no open shipment to try.</p>
+    <div class="news" id="news">
       <div id="news-letter" hidden>
         <textarea id="news-text" rows="4" maxlength="4000" aria-label="The supplier's message" placeholder="Paste the supplier's message here to have the form filled in from it"></textarea>
         <div class="record"><button class="act quiet" type="button" id="news-read">Read the message</button><span class="note" id="news-reader"></span></div>
@@ -229,30 +248,23 @@
       </form>
       <p class="note">A trial run on the same simulated futures as the plan above. Nothing is saved: the plan, the SCO issues and the shipment stay as they are.</p>
       <div id="news-result" aria-live="polite"></div>
-    </details>
-
-    <div class="detail" id="detail" hidden>
-      <div>
-        <h2 id="d-title"></h2>
-        <p id="d-sub"></p>
-        <details class="explain" id="d-explain"><summary>Explain this decision</summary><div id="d-why"></div><p class="note" id="d-ship"></p></details>
-        <div id="d-draft"></div>
-        <div id="d-resolve"></div>
-      </div>
-      <div class="tables"><div id="d-helped"></div><div id="d-hurt"></div></div>
     </div>
-    <p class="note" id="counts" style="margin-top:26px"></p>
-    <p class="note" id="nothelped" style="margin-top:6px"></p>
-    <div id="notice"></div>
+  </section>
 
+  <section id="customers" hidden>
+    <p class="lead wide">Customers to tell now</p>
+    <p class="sub" id="counts"></p>
+    <p class="sub" id="nothelped"></p>
+    <div id="notice"></div>
+  </section>
+
+  <section id="warehouse" hidden>
     <div class="facts">
       <h2>The warehouse on the snapshot day</h2>
       <dl id="tiles"></dl>
       <p class="note" id="dash"></p>
       <div id="zones" style="margin-top:26px"></div>
       <p class="note" id="feed" style="margin-top:10px"></p>
-      <details><summary>How the clock is calculated</summary><ul id="assumptions"></ul></details>
-      <p class="note" style="margin-top:14px"><button type="button" class="plainlink" id="reset">Start over</button> <span id="reset-note">Forgets the decisions recorded here, reopens their SCO issues and simulates again.</span></p>
     </div>
   </section>
 
@@ -267,6 +279,11 @@
     </form>
     <div id="f-out"></div>
   </section>
+
+  <div class="foot">
+      <details><summary>How the clock is calculated</summary><ul id="assumptions"></ul></details>
+      <p class="note" style="margin-top:14px"><button type="button" class="plainlink" id="reset">Start over</button> <span id="reset-note">Forgets the decisions recorded here, reopens their SCO issues and simulates again.</span></p>
+  </div>
 </main>
 <script>
 const API = location.pathname.replace(/\/ui\/?$/, "");
@@ -417,7 +434,7 @@ function renderNews() {
   const p = state.plan, select = $("news-shipment"), kept = select.value;
   select.innerHTML = (p.openShipments || []).map(s => `<option value="${esc(s.shipmentId)}" data-committed="${esc(s.committed)}">${esc(s.supplierName)}, ${esc(s.shipmentId)}, promised ${esc(day(s.committed))}</option>`).join("");
   if (kept && [...select.options].some(o => o.value === kept)) select.value = kept;
-  $("news").hidden = !select.options.length;
+  $("news").hidden = !select.options.length; $("news-none").hidden = !$("news").hidden;
   $("news-day").min = p.asOf;
   if (!$("news-day").value && select.selectedOptions[0]) $("news-day").value = newsDay(select.selectedOptions[0]);
   $("news-result").innerHTML = "";
@@ -711,8 +728,13 @@ function renderDetail() {
   };
 }
 
+const VIEWS = ["brief", "whatif", "customers", "warehouse", "fefo"];
 function show(view) {
-  for (const v of ["brief", "fefo"]) $(v).hidden = v !== view;
+  if (!VIEWS.includes(view)) view = "brief";
+  for (const v of VIEWS) $(v).hidden = v !== view;
+  // The address keeps the view, so a reload or a shared link opens the same one.
+  try { history.replaceState(null, "", view === "brief" ? location.pathname + location.search : "#" + view); } catch (e) { /* not allowed here: the view is simply not kept */ }
+  scrollTo({top: 0, behavior: "instant"});
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
 }
 async function loadPlan(recalculate) {
@@ -732,13 +754,10 @@ async function loadPlan(recalculate) {
 // is kept in the browser (localStorage), nothing is sent to the server.
 const TOUR = [
   {at: "#headline", title: "The verdict", text: "One sentence for the morning: the most urgent action, what it is worth and the last day it still helps."},
-  {at: ".hero .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled."},
-  {at: "#clock", title: "The decision calendar", text: "Each row is one action you could take. Its bar ends on the last day the action still saves orders. Red closes within two days, blue can wait, and the green column is today."},
-  {at: "#detail > div", title: "One action in detail", text: "Click a row to see why its deadline is that day, which orders it helps and which it makes later. Record what you decided here: the SCO issue is closed, and an action you take is counted in the next simulation."},
+  {at: "#clock", title: "The decision calendar", text: "Each row is one action you could take. Its bar ends on the last day the action still saves orders. Red closes within two days, blue can wait. Click a row to see why, which orders it helps, and to record what you decided."},
+  {at: ".hero .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled as such."},
   {at: "#rerun", title: "Simulate again", text: "Replays the warehouse in 200 possible futures with the supplier delays seen in the past. It takes about 20 seconds."},
-  {at: "#tiles", title: "The warehouse today", text: "Supplier punctuality, stock that can no longer ship, late orders and humidity. These are SCO KPIs; the link below opens the SCO dashboard."},
-  {at: "#zones", title: "Humidity by storage zone", text: "Which room the damp air has reached, and the lots stored there that should be inspected first."},
-  {at: "nav [data-view=fefo]", title: "Next lot", text: "A second page: for any item, the lot to ship next and the lots that were skipped, with the reason."},
+  {at: "nav", title: "The other pages", text: "What if: try news from a supplier before deciding. Customers: orders that will be late whatever is chosen, with a draft notice. Warehouse: the SCO figures and humidity by storage zone. Next lot: which lot of an item ships next."},
 ];
 const TOUR_KEY = "decisionclock.tour.hidden";
 function tourSeen() { try { return localStorage.getItem(TOUR_KEY) === "1"; } catch (e) { return false; } }
@@ -865,6 +884,7 @@ $("f-form").onsubmit = async event => {
 };
 
 (async () => {
+  if (location.hash) show(location.hash.slice(1));
   call("/assistant").then(a => { state.assistant = a; renderAssistant(); }).catch(() => {});
   try { state.overview = await call("/overview"); $("f-date").value = state.overview.asOf; renderFacts(); } catch (error) { fail(error); }
   call("/humidity/zones").then(renderZones).catch(fail);
@@ -878,7 +898,7 @@ $("f-form").onsubmit = async event => {
       : "Weather feed is " + w.state + ": the last " + w.consecutiveFailures + " polls failed (" + w.lastError + "). Humidity figures may be out of date.";
     $("feed").className = w.state === "healthy" ? "note" : "alert";
   }).catch(fail);
-  loadPlan(false).then(() => { if (state.plan && !tourSeen()) startTour(); });
+  loadPlan(false).then(() => { if (state.plan && !tourSeen() && !$("brief").hidden) startTour(); });
 })();
 </script>
 </body>

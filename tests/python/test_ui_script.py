@@ -25,5 +25,50 @@ class Script(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class Layout(unittest.TestCase):
+    """The page is split into views so that the first screen holds only the decisions."""
+
+    def setUp(self):
+        with open(PAGE, encoding="utf-8") as f:
+            self.page = f.read()
+        self.markup = self.page.split("<script>")[0]
+
+    def test_every_tab_opens_a_section_of_the_page(self):
+        tabs = re.findall(r'<button role="tab" data-view="([a-z]+)"', self.markup)
+        self.assertEqual(tabs, ["brief", "whatif", "customers", "warehouse", "fefo"])
+        for view in tabs:
+            self.assertEqual(len(re.findall(r'<section id="%s"' % view, self.markup)), 1, view)
+        # The script switches between exactly these views.
+        self.assertIn('const VIEWS = ["brief", "whatif", "customers", "warehouse", "fefo"];', self.page)
+
+    def test_only_the_decisions_are_open_at_first(self):
+        hidden = re.findall(r'<section id="([a-z]+)" hidden>', self.markup)
+        self.assertEqual(hidden, ["whatif", "customers", "warehouse", "fefo"])
+
+    def test_each_block_sits_in_its_view(self):
+        def section(view):
+            return re.search(r'<section id="%s".*?</section>' % view, self.markup, re.S).group(0)
+        for view, ids in {"brief": ["headline", "clock", "detail"], "whatif": ["news-form", "news-result"],
+                          "customers": ["counts", "nothelped", "notice"], "warehouse": ["tiles", "zones", "feed"],
+                          "fefo": ["f-form"]}.items():
+            for name in ids:
+                self.assertIn('id="%s"' % name, section(view), "%s in %s" % (name, view))
+        # How the figures are made and starting over belong to every view.
+        for name in ("assumptions", "reset"):
+            self.assertNotIn('id="%s"' % name, "".join(section(v) for v in ("brief", "whatif", "customers", "warehouse", "fefo")))
+            self.assertIn('id="%s"' % name, self.markup)
+
+    def test_the_tour_points_at_things_that_exist(self):
+        steps = re.findall(r'\{at: "([^"]+)", title:', self.page)
+        self.assertTrue(2 <= len(steps) <= 6, steps)
+        for selector in steps:
+            for name in re.findall(r"#([\w-]+)", selector):
+                self.assertIn('id="%s"' % name, self.markup, selector)
+            for view in re.findall(r"data-view=(\w+)", selector):
+                self.assertIn('data-view="%s"' % view, self.markup, selector)
+            for cls in re.findall(r"\.([\w-]+)", selector):
+                self.assertRegex(self.markup, r'class="[^"]*\b%s\b' % cls, selector)
+
+
 if __name__ == "__main__":
     unittest.main()
