@@ -201,13 +201,28 @@ ClassMethod ResolveIssue(id As %String) As %Status
     set status = ##class(DecisionClock.Twin.Issues).Status(id)
     if status = "" return ..Fail(404, "unknown_issue", "There is no issue with id '"_id_"'.")
     if status = "closed" return ..Fail(409, "already_closed", "The issue is already closed.")
+    // The decision is fixed with what the person saw: the terms and the day of the action in
+    // the simulation the page was showing (resultId). Without one, the simulation the issue
+    // was last written from; failing that, the latest plans, as before.
+    set resultId = body.resultId
+    if resultId '= "" {
+        if '##class(DecisionClock.Twin.Issues).Context(id, resultId, .expediteDays, .minLeadDays, .decideOn) {
+            return ..Fail(409, "not_in_result", "Simulation "_resultId_" does not offer this action. Reload the plan and decide on what it shows.")
+        }
+    } else {
+        set resultId = ##class(DecisionClock.Twin.Issues).IssueResult(id)
+        if '##class(DecisionClock.Twin.Issues).Context(id, resultId, .expediteDays, .minLeadDays, .decideOn) {
+            set (resultId, decideOn) = ""
+            do ##class(DecisionClock.Twin.Issues).Terms(id, .expediteDays, .minLeadDays)
+        }
+    }
     set label = $case(choice, "accepted": "Accepted: ", "declined": "Declined: ", : "")
     set code = ##class(DecisionClock.Twin.Issues).Close(id, label_note)
     if code '= 200 return ..Fail(500, "internal_error", "SCO did not close the issue (code "_code_").")
-    // The terms the action was offered on are fixed with the decision.
-    do ##class(DecisionClock.Twin.Issues).Terms(id, .expediteDays, .minLeadDays)
-    do ##class(DecisionClock.Twin.Issues).Record(id, choice, note, expediteDays, minLeadDays)
-    return ..Send(200, {"id": (id), "status": "closed", "note": (note), "choice": (choice)})
+    do ##class(DecisionClock.Twin.Issues).Record(id, choice, note, expediteDays, minLeadDays, resultId, decideOn)
+    set sent = {"id": (id), "status": "closed", "note": (note), "choice": (choice)}
+    if resultId '= "" set sent.resultId = resultId, sent.decideOn = decideOn
+    return ..Send(200, sent)
 }
 
 /// GET /pipelines - run statistics of the integration pipelines (Community Idea DPI-I-772).

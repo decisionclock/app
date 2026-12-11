@@ -158,7 +158,7 @@ Base path `/decisionclock/api`, HTTP Basic authentication with an SCO account, J
 | POST | `/simulations` | Runs the twin and the Decision Clock on current SCO data. Optional body: `demand` (`firm` or `plan`), `horizon`, `iterations` (10 to 1000), `seed`, `expediteDays`, `minLeadDays`, `forecastShare`, `threshold`, `pin` (`false` for a trial run that does not replace the result shown in the interface or touch SCO issues) |
 | GET | `/results/{id}` | A stored simulation result |
 | GET | `/decisions` | Latest result for `demand=firm` or `demand=plan`; the first call runs one |
-| POST | `/issues/{id}/resolve` | Closes a native SCO issue with a note: `{"note": "...", "choice": "accepted"}`. `choice` is optional, `accepted` or `declined`; an accepted action is in effect in every later simulation, on the terms it was offered with (days earlier, minimum lead time), whatever the settings of that later run |
+| POST | `/issues/{id}/resolve` | Closes a native SCO issue with a note: `{"note": "...", "choice": "accepted"}`. `choice` is optional, `accepted` or `declined`. `resultId` is optional and names the simulation the decision was taken on (the interface sends the one it shows); `409 not_in_result` if that simulation does not offer the action. An accepted action is in effect in every later simulation, on the terms it was offered with in that simulation (days earlier, minimum lead time) and from the day it was agreed for (the snapshot day, or the first day it helps when that is later), whatever the settings of the later run. Without `resultId` the simulation the issue was last written from is used |
 | GET | `/pipelines` | Run statistics and state of the integration pipelines |
 | GET | `/humidity/zones` | Humidity by storage zone and the shippable lots to inspect, from the synthetic zone dataset |
 | GET | `/humidity` | Latest reading, forecast, episodes with their SCO issues, feed health |
@@ -174,9 +174,9 @@ The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own r
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `tests/python` | 188 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
-| `tests/objectscript` | 55 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
-| `tests/smoke` | 73 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
+| `tests/python` | 192 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/objectscript` | 63 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
+| `tests/smoke` | 74 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
 
 ### Test report
 
@@ -184,9 +184,9 @@ Last full run: 11 December 2026, `make check` on an Apple Silicon laptop with Do
 
 | Suite | Result |
 |---|---|
-| `tests/python` | 188 of 188 passed |
-| `tests/objectscript` | 55 of 55 passed |
-| `tests/smoke` | 73 of 73 passed |
+| `tests/python` | 192 of 192 passed |
+| `tests/objectscript` | 63 of 63 passed |
+| `tests/smoke` | 74 of 74 passed |
 
 Measured in the container: a decision plan with 200 simulated futures takes about 3 seconds on placed orders and about 18 seconds with plan demand. The timings are from an Apple Silicon laptop. Not tested: running the stack on a Windows host.
 

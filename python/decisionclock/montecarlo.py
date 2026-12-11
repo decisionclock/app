@@ -82,6 +82,20 @@ def apply_action(twin, arrivals, action):
     return changed
 
 
+class InForce(str):
+    """The name of an order policy already decided on, with the day it starts."""
+
+    def __new__(cls, name, since=None):
+        policy = str.__new__(cls, name)
+        policy.since = since
+        return policy
+
+
+def policy_since(base_policy, twin):
+    """The day a policy already in force starts: its own day, or the snapshot day."""
+    return getattr(base_policy, "since", None) or twin.as_of
+
+
 def evaluate(twin, scenario_list, action=None, base_policy=None):
     """Runs every scenario under one action. Returns the late count and late order ids per scenario.
 
@@ -96,7 +110,7 @@ def evaluate(twin, scenario_list, action=None, base_policy=None):
     if policy == "due_date" and base_policy:
         if base_policy not in ORDER_POLICIES:
             raise ValueError("Unknown order policy: %s" % base_policy)
-        policy, policy_from = base_policy, twin.as_of
+        policy, policy_from = base_policy, policy_since(base_policy, twin)
     counts, late_sets = [], []
     for arrivals in scenario_list:
         result = twin.run(apply_action(twin, arrivals, action), policy, policy_from)

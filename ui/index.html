@@ -375,7 +375,7 @@ function renderHeadline() {
 function renderInEffect() {
   const p = state.plan, list = p.decisionsInEffect || [];
   $("ineffect").innerHTML = list.length ? `<div class="ineffect"><b>${list.length === 1 ? "One decision is" : list.length + " decisions are"} in effect.</b> Without ${list.length === 1 ? "it" : "them"} about ${Math.round(p.beforeDecisions.expectedLate)} orders would be late; now about ${Math.round(p.baseline.expectedLate)}.<ul>` +
-    list.map(d => `<li>${esc(actionTitle(d))}${d.note ? " <span class=\"note\">" + esc(d.note) + "</span>" : ""}</li>`).join("") + "</ul></div>" : "";
+    list.map(d => `<li>${esc(actionTitle(d))}${d.decideOn && d.decideOn > p.asOf ? ", from " + esc(day(d.decideOn)) : ""}${d.note ? " <span class=\"note\">" + esc(d.note) + "</span>" : ""}</li>`).join("") + "</ul></div>" : "";
 }
 
 function renderBrief() {
@@ -544,7 +544,7 @@ function renderDetail() {
   if (form) form.onsubmit = async event => {
     event.preventDefault(); clearError();
     try {
-      await call("/issues/" + encodeURIComponent(d.issueId) + "/resolve", {method: "POST", body: JSON.stringify({note: $("note").value, choice})});
+      await call("/issues/" + encodeURIComponent(d.issueId) + "/resolve", {method: "POST", body: JSON.stringify({note: $("note").value, choice, resultId: state.plan.id})});
       d.issueStatus = "closed"; d.issueChoice = choice; renderDetail(); renderClock(); renderHeadline();
       if (choice === "accepted") { otherModeIsStale(); loadPlan(true); }  // the action is now part of the baseline
     } catch (error) { fail(error); }

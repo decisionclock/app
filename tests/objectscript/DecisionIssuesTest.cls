@@ -4,6 +4,11 @@ Class DecisionClock.Tests.DecisionIssuesTest Extends %UnitTest.TestCase
 
 Parameter SHIPMENT = "TEST-SHIPMENT-DC";
 
+/// Ids of the simulations the tests store, far above any real one.
+Parameter SHOWN = 990001;
+
+Parameter NEWER = 990002;
+
 Method Result(id As %Integer, group As %String) As %DynamicObject
 {
     return {"id": (id), "snapshot": {"demand": "unittest"}, "decisions": [{"type": "expedite", "group": (group), "decideBy": "2026-12-12", "expectedLateAvoidedIfDecidedToday": 3.5, "shipment": {"shipmentId": (..#SHIPMENT), "supplier": "SUP-TEST"}}]}
@@ -28,6 +33,89 @@ Method Cleanup()
     do ##class(DecisionClock.Twin.Issues).Forget(uid)
     do ##class(DecisionClock.Twin.Issues).Forget("DC|reallocate|smallest_first-unittest")
     do ##class(DecisionClock.Twin.Issues).Forget("DC|combined|"_..#SHIPMENT)
+    kill ^DecisionClock.Result(..#SHOWN), ^DecisionClock.Result(..#NEWER)
+}
+
+/// Stores a simulation that offers the test expedite on the given terms.
+Method Store(id As %Integer, days As %Integer, lead As %Integer, helpsFrom As %String = "2026-12-11")
+{
+    set result = ..Result(id, "decide_today")
+    set result.asOf = "2026-12-11"
+    set decision = result.decisions.%Get(0)
+    set decision.helpsFrom = helpsFrom
+    do decision.shipment.%Set("expediteDays", days, "number")
+    do decision.shipment.%Set("minLeadDays", lead, "number")
+    set ^DecisionClock.Result(id) = result.%ToJSON()
+}
+
+Method TestTheTermsAreThoseOfTheSimulationThatWasShown()
+{
+    // The page shows one simulation; a newer one offers the same action on other terms.
+    do ..Store(..#SHOWN, 3, 2)
+    do ..Store(..#NEWER, 1, 0)
+    do $$$AssertTrue(##class(DecisionClock.Twin.Issues).Context(..Uid(), ..#SHOWN, .days, .lead, .day))
+    do $$$AssertEquals(days_"|"_lead_"|"_day, "3|2|2026-12-11")
+    do $$$AssertTrue(##class(DecisionClock.Twin.Issues).Context(..Uid(), ..#NEWER, .days, .lead, .day))
+    do $$$AssertEquals(days_"|"_lead, "1|0")
+    do ##class(DecisionClock.Twin.Issues).Record(..Uid(), "accepted", "asked the supplier", 3, 2, ..#SHOWN, "2026-12-11")
+    set terms = ##class(DecisionClock.Twin.Issues).Accepted().expedite.%Get(..#SHIPMENT)
+    do $$$AssertEquals(terms.days_"|"_terms.minLeadDays_"|"_terms.decideOn, "3|2|2026-12-11")
+    do $$$AssertEquals($listget(^DecisionClock.Decision(..Uid()), 6), ..#SHOWN)
+}
+
+Method TestAnActionThatOnlyHelpsLaterIsAgreedForThatDay()
+{
+    do ..Store(..#SHOWN, 2, 1, "2026-12-13")
+    do $$$AssertTrue(##class(DecisionClock.Twin.Issues).Context(..Uid(), ..#SHOWN, .days, .lead, .day))
+    do $$$AssertEquals(day, "2026-12-13")
+}
+
+Method TestASimulationThatDoesNotOfferTheActionGivesNoContext()
+{
+    do ..Store(..#SHOWN, 2, 1)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Context("DC|expedite|SOMETHING-ELSE", ..#SHOWN, .days, .lead, .day), 0)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Context(..Uid(), ..#NEWER, .days, .lead, .day), 0)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Context(..Uid(), "", .days, .lead, .day), 0)
+    do $$$AssertEquals(days_"|"_lead_"|"_day, "||")
+}
+
+Method TestARecordMadeBeforeTheDayWasKeptStillWorks()
+{
+    set ^DecisionClock.Decision(..Uid()) = $listbuild("accepted", "asked the supplier", "2026-12-10 09:00:00Z", 3, 2)
+    set terms = ##class(DecisionClock.Twin.Issues).Accepted().expedite.%Get(..#SHIPMENT)
+    do $$$AssertEquals(terms.days_"|"_terms.minLeadDays, "3|2")
+    do $$$AssertEquals(terms.%GetTypeOf("decideOn"), "unassigned")
+}
+
+Method TestAnAcceptedPriorityChangeKeepsItsDay()
+{
+    do ##class(DecisionClock.Twin.Issues).Record("DC|combined|"_..#SHIPMENT, "accepted", "both", 2, 1, ..#SHOWN, "2026-12-13")
+    set accepted = ##class(DecisionClock.Twin.Issues).Accepted()
+    do $$$AssertEquals(accepted.orderPolicyFrom, "2026-12-13")
+    do $$$AssertEquals(accepted.expedite.%Get(..#SHIPMENT).decideOn, "2026-12-13")
+}
+
+Method TestThePolicyStartsWithTheEarliestDecisionThatChangesIt()
+{
+    do ##class(DecisionClock.Twin.Issues).Record("DC|combined|"_..#SHIPMENT, "accepted", "both", 2, 1, ..#SHOWN, "2026-12-15")
+    do ##class(DecisionClock.Twin.Issues).Record("DC|reallocate|smallest_first-unittest", "accepted", "policy", "", "", ..#SHOWN, "2026-12-13")
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Accepted().orderPolicyFrom, "2026-12-13")
+    // One made before the day was kept counts from the snapshot day.
+    do ##class(DecisionClock.Twin.Issues).Record("DC|reallocate|smallest_first-unittest", "accepted", "policy")
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Accepted().%GetTypeOf("orderPolicyFrom"), "unassigned")
+}
+
+Method TestOnlyAWholeNumberNamesASimulation()
+{
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Context(..Uid(), "latest", .days, .lead, .day), 0)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Context(..Uid(), "1.5", .days, .lead, .day), 0)
+}
+
+Method TestTheIssueRemembersTheSimulationItCameFrom()
+{
+    do ##class(DecisionClock.Twin.Issues).Sync(..Result(..#SHOWN, "decide_today"))
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).IssueResult(..Uid()), ..#SHOWN)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).IssueResult("DC|expedite|NO-SUCH-ISSUE"), "")
 }
 
 Method TestOnlyAcceptedDecisionsReachThePlanner()

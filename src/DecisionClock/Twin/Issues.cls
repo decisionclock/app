@@ -104,10 +104,45 @@ ClassMethod Close(uid As %String, note As %String) As %Integer
 /// only). Accepted decisions are fed into later simulations by Accepted().
 /// An expedite is stored with the terms it was offered on (days earlier, minimum lead days),
 /// so a later run with other settings does not change what was agreed.
-/// Kept in ^DecisionClock.Decision(uid) = $listbuild(choice, note, UTC time, days, lead days).
-ClassMethod Record(uid As %String, choice As %String, note As %String, expediteDays As %Integer = "", minLeadDays As %Integer = "")
+/// resultId is the simulation the action was shown in, and decideOn the day in the model the
+/// decision takes effect (see Context). A record without them was made before they were kept.
+/// Kept in ^DecisionClock.Decision(uid) = $listbuild(choice, note, UTC time, days, lead days, result id, decide on).
+ClassMethod Record(uid As %String, choice As %String, note As %String, expediteDays As %Integer = "", minLeadDays As %Integer = "", resultId As %String = "", decideOn As %String = "")
 {
-    set ^DecisionClock.Decision(uid) = $listbuild(choice, note, $zdatetime($ztimestamp, 3, 1)_"Z", expediteDays, minLeadDays)
+    set ^DecisionClock.Decision(uid) = $listbuild(choice, note, $zdatetime($ztimestamp, 3, 1)_"Z", expediteDays, minLeadDays, resultId, decideOn)
+}
+
+/// What the action with this uid was offered on in one given simulation: the terms of its
+/// expedite, and the day the decision takes effect in the model. That day is the snapshot
+/// day of the simulation, or the first day the action helps when that is later: an action
+/// that does not help yet is agreed for the day it starts to, not applied from today.
+/// Returns 0 when there is no such simulation or it does not offer the action.
+ClassMethod Context(uid As %String, resultId As %String, Output expediteDays As %Integer, Output minLeadDays As %Integer, Output decideOn As %String) As %Boolean
+{
+    set (expediteDays, minLeadDays, decideOn) = ""
+    // Simulation ids are whole numbers; anything else names no simulation.
+    if resultId '? 1.N return 0
+    set result = ##class(DecisionClock.Simulation).Get(resultId)
+    if '$isobject(result) return 0
+    set it = result.decisions.%GetIterator()
+    while it.%GetNext(.key, .decision) {
+        if ..Uid(decision) '= uid continue
+        if $isobject(decision.shipment) set expediteDays = decision.shipment.expediteDays, minLeadDays = decision.shipment.minLeadDays
+        set decideOn = result.asOf
+        if (decision.helpsFrom '= "") && (decision.helpsFrom ] result.asOf) set decideOn = decision.helpsFrom
+        return 1
+    }
+    return 0
+}
+
+/// The simulation an open issue was last written from (kept in its issue data), or "".
+ClassMethod IssueResult(uid As %String) As %String
+{
+    set data = ""
+    &sql(SELECT issueData INTO :data FROM SC_Data.Issue WHERE uid = :uid)
+    if (SQLCODE '= 0) || (data = "") return ""
+    try { set id = {}.%FromJSON(data).resultId } catch ex { set id = "" }
+    return id
 }
 
 /// The terms of the action with this uid in the latest plans: days earlier and minimum lead
@@ -156,7 +191,9 @@ ClassMethod Forget(uid As %String)
 }
 
 /// The accepted decisions in the form the planner takes:
-/// {"expedite": {shipment id: {"days": n, "minLeadDays": m}}, "orderPolicy": name}.
+/// {"expedite": {shipment id: {"days": n, "minLeadDays": m, "decideOn": day}}, "orderPolicy": name, "orderPolicyFrom": day}.
+/// The days are left out for a record made before they were kept: the planner then counts
+/// the decision from the snapshot day, as it did at the time.
 /// An accepted combined action counts as both. The uid of an action carries its shipment
 /// or policy (see Uid). The terms are the recorded ones; a record without them (made before
 /// terms were stored) means the defaults of that time: 2 days earlier, 1 day of lead.
@@ -173,11 +210,19 @@ ClassMethod Accepted() As %DynamicObject
             set terms = {}
             do terms.%Set("days", +$select($listget(record, 4) = "": 2, 1: $listget(record, 4)), "number")
             do terms.%Set("minLeadDays", +$select($listget(record, 5) = "": 1, 1: $listget(record, 5)), "number")
+            if $listget(record, 7) '= "" set terms.decideOn = $listget(record, 7)
             do expedite.%Set(target, terms)
         }
         if type = "reallocate" set accepted.orderPolicy = target
         if type = "combined" set accepted.orderPolicy = "smallest_first"
+        // The policy starts with the earliest decision that changes it; one made before the
+        // day was kept counts from the snapshot day, so it leaves the day out altogether.
+        if (type = "reallocate") || (type = "combined") {
+            set from = $listget(record, 7)
+            if from = "" { set policyFromSnapshot = 1 } elseif ($get(policyFrom) = "") || (policyFrom ] from) { set policyFrom = from }
+        }
     }
+    if ($get(policyFrom) '= "") && '$get(policyFromSnapshot) set accepted.orderPolicyFrom = policyFrom
     set accepted.expedite = expedite
     return accepted
 }
@@ -216,6 +261,7 @@ ClassMethod Annotate(result As %DynamicObject)
         set decision.issueId = uid
         set decision.note = $listget(record, 2)
         set decision.decidedAt = $listget(record, 3)
+        if $listget(record, 6) '= "" set decision.decidedOnResult = $listget(record, 6)
     }
 }
 

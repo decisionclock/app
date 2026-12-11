@@ -359,6 +359,36 @@ class DecisionClock(unittest.TestCase):
         expedite = result["decisions"][0]
         self.assertEqual((expedite["group"], expedite["decideBy"]), ("can_wait", "2026-12-18"))
 
+    def test_an_accepted_expedite_takes_effect_on_the_day_it_was_agreed_for(self):
+        options = dict(iterations=5, seed=1, expedite_days=2, min_lead_days=1, threshold=1.0)
+        # Agreed for the 19th, a day after the window closed: it no longer saves the order.
+        late = decisions.plan(Twin(slipped()), ON_TIME, accepted={"expedite": {"SHIP-B": {"days": 2, "minLeadDays": 1, "decideOn": "2026-12-19"}}}, **options)
+        self.assertEqual(late["baseline"]["expectedLate"], 1)
+        self.assertEqual(late["decisionsInEffect"][0]["decideOn"], "2026-12-19")
+        # Agreed for the last day that works: it does.
+        in_time = decisions.plan(Twin(slipped()), ON_TIME, accepted={"expedite": {"SHIP-B": {"days": 2, "minLeadDays": 1, "decideOn": "2026-12-18"}}}, **options)
+        self.assertEqual(in_time["baseline"]["expectedLate"], 0)
+
+    def test_an_accepted_decision_without_a_day_counts_from_the_snapshot_as_before(self):
+        options = dict(iterations=5, seed=1, expedite_days=2, min_lead_days=1, threshold=1.0)
+        result = decisions.plan(Twin(slipped()), ON_TIME, accepted={"expedite": {"SHIP-B": {"days": 2, "minLeadDays": 1}}}, **options)
+        self.assertEqual(result["baseline"]["expectedLate"], 0)
+        self.assertEqual(result["decisionsInEffect"][0]["decideOn"], "2026-12-11")
+
+    def test_a_day_before_the_snapshot_counts_from_the_snapshot(self):
+        options = dict(iterations=5, seed=1, expedite_days=2, min_lead_days=1, threshold=1.0)
+        result = decisions.plan(Twin(slipped()), ON_TIME, accepted={"expedite": {"SHIP-B": {"days": 2, "minLeadDays": 1, "decideOn": "2026-12-01"}}}, **options)
+        self.assertEqual(result["decisionsInEffect"][0]["decideOn"], "2026-12-11")
+
+    def test_an_accepted_priority_change_starts_on_the_day_it_was_agreed_for(self):
+        model = montecarlo.DelayModel({"S1": [0] * 10 + [3] * 10})
+        twin = Twin(slipped())
+        result = decisions.plan(twin, model, iterations=20, seed=3, accepted={"orderPolicy": "smallest_first", "orderPolicyFrom": "2026-12-15"})
+        self.assertEqual([(d["type"], d["decideOn"]) for d in result["decisionsInEffect"]], [("reallocate", "2026-12-15")])
+        scenario_list = montecarlo.scenarios(twin, model, 20, 3)
+        expected = montecarlo.evaluate(twin, scenario_list, {"orderPolicy": "smallest_first", "decideOn": to_day("2026-12-15")})
+        self.assertEqual(result["baseline"]["expectedLate"], round(sum(expected["late"]) / 20, 2))
+
     def test_nothing_accepted_changes_nothing(self):
         _, plain = clock()
         options = dict(iterations=5, seed=1, expedite_days=2, min_lead_days=1, threshold=1.0)

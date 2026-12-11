@@ -15,7 +15,7 @@ day. `helpsFrom` is normally the snapshot day; when it is later, deciding today 
 by at least `threshold` compared with doing nothing, on the same scenarios.
 Only the listed candidate actions are evaluated; "nothing helps" means none of these do.
 """
-from .montecarlo import apply_action, evaluate, late_probability, scenarios, summarize
+from .montecarlo import InForce, apply_action, evaluate, late_probability, policy_since, scenarios, summarize
 from .twin import from_day, to_day
 
 SCREEN_ITERATIONS = 40
@@ -53,7 +53,7 @@ def gains_by_day(twin, scenario_list, baseline, action, base_policy=None):
         return [improvement(twin, scenario_list, baseline, dict(action, decideOn=day), base_policy)[0] for day in days]
 
     shipments = sorted(action.get("expedite") or ())
-    policy, policy_from = (base_policy, twin.as_of) if base_policy else ("due_date", None)
+    policy, policy_from = (base_policy, policy_since(base_policy, twin)) if base_policy else ("due_date", None)
 
     def landing(arrivals):
         # What the simulator makes of the arrival days: the snapshot day at the earliest,
@@ -92,7 +92,7 @@ def candidate_shipments(twin, scenario_list, baseline, expedite_days, min_lead, 
     subset = scenario_list[:SCREEN_ITERATIONS]
     blocked = set()
     for arrivals in subset[:10]:
-        for order in twin.run(arrivals, base_policy or "due_date", twin.as_of if base_policy else None, detail=True)["orders"]:
+        for order in twin.run(arrivals, base_policy or "due_date", policy_since(base_policy, twin) if base_policy else None, detail=True)["orders"]:
             blocked.update(order["blockedBy"])
     base = {"late": baseline["late"][:len(subset)]}
     scored = []
@@ -108,11 +108,12 @@ def candidate_shipments(twin, scenario_list, baseline, expedite_days, min_lead, 
 
 
 def accepted_terms(value):
-    """(days, minimum lead days) of an accepted expedite. The terms are those the decision
-    was taken with: {"days": n, "minLeadDays": m}. A bare number means n days and a lead of 1."""
+    """(days, minimum lead days, decision day or None) of an accepted expedite. The terms are
+    those the decision was taken with: {"days": n, "minLeadDays": m, "decideOn": "YYYY-MM-DD"}.
+    A bare number means n days and a lead of 1; no day means the snapshot day."""
     if isinstance(value, dict):
-        return int(value.get("days", 2)), int(value.get("minLeadDays", 1))
-    return int(value), 1
+        return int(value.get("days", 2)), int(value.get("minLeadDays", 1)), to_day(value["decideOn"]) if value.get("decideOn") else None
+    return int(value), 1, None
 
 
 def inspections(twin, scenario_list, base_policy, exposed, urgent_days):
@@ -140,7 +141,7 @@ def inspections(twin, scenario_list, base_policy, exposed, urgent_days):
     units = {key: 0.0 for key in groups}
     for arrivals in scenario_list:
         seen = {}
-        for pick in twin.run(arrivals, base_policy or "due_date", detail=True)["picks"]:
+        for pick in twin.run(arrivals, base_policy or "due_date", policy_since(base_policy, twin) if base_policy else None, detail=True)["picks"]:
             key = group_of.get(pick["lot"])
             if key is None:
                 continue
@@ -220,18 +221,22 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
     """Baseline risk and the decision clock for a small set of candidate actions.
 
     accepted = {"expedite": {shipment id: {"days": n, "minLeadDays": m}}, "orderPolicy": name}:
-    decisions already taken on the snapshot day. They are part of the baseline, keep the
-    terms they were taken with whatever the settings of this run, and are not offered again.
+    decisions already taken. They are part of the baseline, keep the terms they were taken
+    with whatever the settings of this run, and are not offered again. Each takes effect on
+    the day it was agreed for ("decideOn" in the terms of an expedite, "orderPolicyFrom" for
+    the policy), never earlier than the snapshot day, which is also the default.
     """
     accepted = accepted or {}
     in_force = {sid: accepted_terms(terms) for sid, terms in (accepted.get("expedite") or {}).items() if sid in twin.inbound}
     base_policy = accepted.get("orderPolicy") or None
+    if base_policy:
+        base_policy = InForce(base_policy, max(twin.as_of, to_day(accepted["orderPolicyFrom"])) if accepted.get("orderPolicyFrom") else twin.as_of)
     scenario_list = scenarios(twin, model, iterations, seed)
     before = None
     if in_force or base_policy:
         before = evaluate(twin, scenario_list)
-        for sid, (days, lead) in sorted(in_force.items()):
-            committed = {"expedite": {sid: days}, "decideOn": twin.as_of, "minLeadDays": lead}
+        for sid, (days, lead, decide_on) in sorted(in_force.items()):
+            committed = {"expedite": {sid: days}, "decideOn": max(twin.as_of, decide_on or twin.as_of), "minLeadDays": lead}
             scenario_list = [apply_action(twin, arrivals, committed) for arrivals in scenario_list]
     baseline = evaluate(twin, scenario_list, None, base_policy)
     base_probability = late_probability(baseline)
@@ -261,9 +266,10 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
             "supplierHistory": model.describe(shipment["supplier"]),
         }
 
-    in_effect = [{"type": "expedite", "shipment": shipment_facts(sid, days, lead)} for sid, (days, lead) in sorted(in_force.items())]
+    in_effect = [{"type": "expedite", "shipment": shipment_facts(sid, days, lead), "decideOn": from_day(max(twin.as_of, decide_on or twin.as_of))}
+                 for sid, (days, lead, decide_on) in sorted(in_force.items())]
     if base_policy:
-        in_effect.append({"type": "reallocate", "orderPolicy": base_policy})
+        in_effect.append({"type": "reallocate", "orderPolicy": str(base_policy), "decideOn": from_day(base_policy.since)})
 
     actions = []
     for sid in candidate_shipments(twin, scenario_list, baseline, expedite_days, min_lead_days, max_shipments, base_policy, in_force):

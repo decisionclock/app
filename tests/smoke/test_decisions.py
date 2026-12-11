@@ -218,6 +218,19 @@ class ResolveIssue(unittest.TestCase):
         status, body = api("issues/%s/resolve" % quote("DC|expedite|NOPE", safe=""), "POST", {"note": "done", "choice": "maybe"})
         self.assertEqual((status, body["error"]["code"]), (400, "invalid_choice"))
 
+    def test_a_decision_is_not_recorded_against_a_simulation_that_does_not_offer_it(self):
+        _, body = api("decisions?demand=plan")
+        waiting = [d for d in body["decisions"] if d.get("issueStatus") == "open"]
+        if not waiting:
+            self.skipTest("no open decision on this stack")
+        path = "issues/%s/resolve" % quote(waiting[0]["issueId"], safe="")
+        status, error = api(path, "POST", {"note": "done", "choice": "accepted", "resultId": 999999999})
+        self.assertEqual((status, error["error"]["code"]), (409, "not_in_result"))
+        # Nothing was closed or recorded.
+        _, after = api("decisions?demand=plan")
+        same = next(d for d in after["decisions"] if d.get("issueId") == waiting[0]["issueId"])
+        self.assertEqual((same["issueStatus"], same.get("issueChoice")), ("open", None))
+
     def test_a_run_reports_decisions_in_effect(self):
         status, body = api("decisions?demand=plan")
         self.assertEqual(status, 200)
