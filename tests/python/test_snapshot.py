@@ -83,6 +83,19 @@ class Hash(unittest.TestCase):
 
 
 class Plan(unittest.TestCase):
+    def test_supplier_news_is_compared_with_the_same_run_without_it(self):
+        params = {"horizon": "2026-12-25", "iterations": 10, "arrivalOverrides": {"S1": "2026-12-20"}}
+        result = json.loads(snapshot.plan_json(json.dumps({"raw": raw(), "params": params})))
+        self.assertEqual(result["arrivalOverrides"], [{"shipmentId": "S1", "supplier": "SUP", "committed": "2026-12-15", "arrival": "2026-12-20", "supplierName": "SUP"}])
+        plain = json.loads(snapshot.plan_json(json.dumps({"raw": raw(), "params": {"horizon": "2026-12-25", "iterations": 10}})))
+        self.assertEqual(result["change"]["expectedLate"], {"before": plain["baseline"]["expectedLate"], "after": result["baseline"]["expectedLate"],
+                                                           "change": round(result["baseline"]["expectedLate"] - plain["baseline"]["expectedLate"], 2)})
+        self.assertNotIn("change", plain)
+
+    def test_the_open_shipments_are_listed_for_the_news_form(self):
+        result = json.loads(snapshot.plan_json(json.dumps({"raw": raw(names={"suppliers": [{"id": "SUP", "name": "Golden Oven"}]}), "params": {"horizon": "2026-12-25", "iterations": 10}})))
+        self.assertEqual(result["openShipments"], [{"shipmentId": "S1", "supplier": "SUP", "supplierName": "Golden Oven", "committed": "2026-12-15"}])
+
     def test_plan_json_reports_the_snapshot_and_suppliers(self):
         result = json.loads(snapshot.plan_json(json.dumps({"raw": raw(), "params": {"horizon": "2026-12-25", "iterations": 10}})))
         self.assertEqual(result["snapshot"]["placedOrders"], 1)

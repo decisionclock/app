@@ -23,6 +23,62 @@ def clock(as_of="2026-12-11", **kwargs):
     return next(d for d in result["decisions"] if d["type"] == "expedite"), result
 
 
+class SupplierNews(unittest.TestCase):
+    """A trial run with a new arrival day for a shipment, and what it changes."""
+
+    OPTIONS = dict(iterations=5, seed=1, expedite_days=2, min_lead_days=1, threshold=1.0)
+
+    def test_a_shipment_with_a_new_date_arrives_on_it_in_every_scenario(self):
+        late = montecarlo.DelayModel({"S1": [0] * 5 + [6] * 5})
+        result = decisions.plan(Twin(slipped()), late, arrival_overrides={"SHIP-B": to_day("2026-12-13")}, **self.OPTIONS)
+        self.assertEqual(result["baseline"]["expectedLate"], 0)
+        self.assertEqual(result["arrivalOverrides"], [{"shipmentId": "SHIP-B", "supplier": "S1", "committed": "2026-12-21", "arrival": "2026-12-13"}])
+
+    def test_without_news_nothing_is_reported_and_nothing_changes(self):
+        plain = decisions.plan(Twin(slipped()), ON_TIME, **self.OPTIONS)
+        self.assertNotIn("arrivalOverrides", plain)
+        self.assertEqual(plain, decisions.plan(Twin(slipped()), ON_TIME, arrival_overrides={}, **self.OPTIONS))
+
+    def test_news_about_a_shipment_that_is_not_open_is_refused(self):
+        with self.assertRaises(ValueError):
+            decisions.plan(Twin(slipped()), ON_TIME, arrival_overrides={"SHIP-NOPE": to_day("2026-12-13")}, **self.OPTIONS)
+
+    def test_the_comparison_names_what_moved(self):
+        before = decisions.plan(Twin(slipped()), ON_TIME, **self.OPTIONS)
+        after = decisions.plan(Twin(slipped()), ON_TIME, arrival_overrides={"SHIP-B": to_day("2026-12-13")}, **self.OPTIONS)
+        change = decisions.compare(before, after)
+        self.assertEqual(change["expectedLate"], {"before": 1, "after": 0, "change": -1})
+        self.assertEqual(change["expectedLateValue"], {"before": 500, "after": 0, "change": -500})
+        moved = next(d for d in change["decisions"] if d["type"] == "expedite")
+        self.assertEqual(moved["shipment"]["shipmentId"], "SHIP-B")
+        self.assertEqual((moved["before"]["group"], moved["before"]["decideBy"]), ("can_wait", "2026-12-18"))
+        # The shipment is no longer worth asking about: the action is not offered at all.
+        self.assertIsNone(moved["after"])
+        self.assertEqual(change["unchanged"], 1)
+
+    def test_an_action_a_later_date_makes_useless_is_reported_as_gone(self):
+        before = decisions.plan(Twin(slipped()), ON_TIME, **self.OPTIONS)
+        after = decisions.plan(Twin(slipped()), ON_TIME, arrival_overrides={"SHIP-B": to_day("2026-12-23")}, **self.OPTIONS)
+        change = decisions.compare(before, after)
+        self.assertEqual(change["expectedLate"]["change"], 0)
+        # Two days sooner than the 23rd is still after the order is due.
+        self.assertEqual([(d["type"], d["before"]["decideBy"], d["after"]) for d in change["decisions"]], [("expedite", "2026-12-18", None), ("combined", "2026-12-18", None)])
+
+    def test_a_firm_date_can_be_better_news_than_the_promise_of_an_unreliable_supplier(self):
+        # The supplier is six days late half the time. A firm early date removes the risk
+        # altogether, and each later firm date is no better than the one before it.
+        unreliable = montecarlo.DelayModel({"S1": [0] * 5 + [6] * 5})
+        options = dict(self.OPTIONS, iterations=40)
+        late_by_day = [decisions.plan(Twin(slipped()), unreliable, arrival_overrides={"SHIP-B": to_day("2026-12-%d" % d)}, **options)["baseline"]["expectedLate"] for d in range(12, 27)]
+        self.assertEqual(late_by_day, sorted(late_by_day), "a later firm date never leaves fewer orders late than an earlier one")
+        self.assertEqual((late_by_day[0], late_by_day[-1]), (0, 1))
+
+    def test_nothing_moved_is_an_empty_list(self):
+        before = decisions.plan(Twin(slipped()), ON_TIME, **self.OPTIONS)
+        change = decisions.compare(before, before)
+        self.assertEqual((change["decisions"], change["unchanged"], change["expectedLate"]["change"]), ([], len(before["decisions"]), 0))
+
+
 class Money(unittest.TestCase):
     """The value of the orders that ship late, as an average over the scenarios."""
 

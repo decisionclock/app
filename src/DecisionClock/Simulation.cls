@@ -26,6 +26,30 @@ ClassMethod Validate(params As %DynamicObject) As %String
         }
         do params.%Set(name, +value, "number")
     }
+    return ..ValidateNews(params, asOf)
+}
+
+/// News from a supplier: arrivalOverrides = {shipment id: "YYYY-MM-DD"}, the day a shipment
+/// on its way will now arrive. It is a what-if: allowed in a trial run only (pin false), so
+/// that it never reaches /decisions or the SCO issues. Nothing is written to the shipment.
+ClassMethod ValidateNews(params As %DynamicObject, asOf As %String) As %String
+{
+    if params.%GetTypeOf("arrivalOverrides") = "unassigned" return ""
+    set news = params.arrivalOverrides
+    if '$isobject(news) || 'news.%IsA("%DynamicObject") || news.%IsA("%DynamicArray") return "invalid_arrivaloverrides|arrivalOverrides must be an object of shipment id to date, for example {""SHIP-1"": ""2026-12-20""}."
+    if news.%Size() = 0 {
+        do params.%Remove("arrivalOverrides")
+        return ""
+    }
+    if params.pin return "news_needs_trial_run|arrivalOverrides is for trial runs only: send ""pin"": false."
+    if news.%Size() > 20 return "invalid_arrivaloverrides|arrivalOverrides takes at most 20 shipments."
+    set it = news.%GetIterator()
+    while it.%GetNext(.id, .day) {
+        if (day '? 4N1"-"2N1"-"2N) || ($zdateh(day, 3, , , , , , , -1) = -1) return "invalid_arrival|The arrival of "_id_" must be a date in the form YYYY-MM-DD."
+        set ahead = $zdateh(day, 3) - $zdateh(asOf, 3)
+        if (ahead < 0) || (ahead > 60) return "invalid_arrival|The arrival of "_id_" must be from the snapshot date "_asOf_" to 60 days after it."
+        if '##class(DecisionClock.Twin.Source).IsOpenShipment(id) return "unknown_shipment|"_id_" is not a shipment on its way."
+    }
     return ""
 }
 

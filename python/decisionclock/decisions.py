@@ -217,7 +217,7 @@ def ranking_key(decision):
             -decision["lateValueAvoidedIfDecidedToday"], -decision["expectedLateAvoidedIfDecidedToday"])
 
 
-def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_days=1, threshold=1.0, max_shipments=3, urgent_days=URGENT_DAYS, accepted=None, exposed=None):
+def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_days=1, threshold=1.0, max_shipments=3, urgent_days=URGENT_DAYS, accepted=None, exposed=None, arrival_overrides=None):
     """Baseline risk and the decision clock for a small set of candidate actions.
 
     accepted = {"expedite": {shipment id: {"days": n, "minLeadDays": m}}, "orderPolicy": name}:
@@ -225,13 +225,23 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
     with whatever the settings of this run, and are not offered again. Each takes effect on
     the day it was agreed for ("decideOn" in the terms of an expedite, "orderPolicyFrom" for
     the policy), never earlier than the snapshot day, which is also the default.
+
+    arrival_overrides = {shipment id: day}: news from a supplier. The shipment arrives on
+    that day in every scenario instead of on a day drawn from the supplier's history.
+    For trial runs; ValueError for a shipment that is not open.
     """
+    arrival_overrides = arrival_overrides or {}
+    unknown = sorted(set(arrival_overrides) - set(twin.inbound))
+    if unknown:
+        raise ValueError("not an open shipment: %s" % ", ".join(unknown))
     accepted = accepted or {}
     in_force = {sid: accepted_terms(terms) for sid, terms in (accepted.get("expedite") or {}).items() if sid in twin.inbound}
     base_policy = accepted.get("orderPolicy") or None
     if base_policy:
         base_policy = InForce(base_policy, max(twin.as_of, to_day(accepted["orderPolicyFrom"])) if accepted.get("orderPolicyFrom") else twin.as_of)
     scenario_list = scenarios(twin, model, iterations, seed)
+    if arrival_overrides:
+        scenario_list = [dict(arrivals, **arrival_overrides) for arrivals in scenario_list]
     before = None
     if in_force or base_policy:
         before = evaluate(twin, scenario_list)
@@ -345,7 +355,7 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
 
     at_risk = sorted(((p, o) for o, p in base_probability.items()), reverse=True)
     due = {o["id"]: o["due"] for o in twin.orders}
-    return {
+    result = {
         "asOf": from_day(twin.as_of), "horizon": from_day(twin.horizon), "seed": seed,
         "threshold": threshold, "urgentDays": urgent_days,
         "baseline": dict(summarize(twin, baseline), expectedLateValue=round(base_value, 2), expectedLateValuePlacedOrders=round(base_placed, 2), **placed_facts),
@@ -370,3 +380,42 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
         ],
         "warnings": list(twin.warnings),
     }
+    if arrival_overrides:
+        result["arrivalOverrides"] = [{"shipmentId": sid, "supplier": twin.inbound[sid]["supplier"], "committed": from_day(twin.inbound[sid]["committed"]), "arrival": from_day(day)}
+                                      for sid, day in sorted(arrival_overrides.items())]
+    return result
+
+
+def action_key(decision):
+    """What a decision acts on, the same in two plans: its type and its shipment or policy."""
+    return decision["type"], (decision.get("shipment") or {}).get("shipmentId"), decision.get("orderPolicy")
+
+
+def compare(before, after):
+    """What differs between two plans of the same snapshot, for example without and with news
+    from a supplier: the expected late orders and their value, and every action whose group
+    or last day changed, or that only one of the plans offers. Changes nothing."""
+    def figure(name):
+        old, new = before["baseline"].get(name), after["baseline"].get(name)
+        return None if old is None or new is None else {"before": old, "after": new, "change": round(new - old, 2)}
+
+    def facts(decision):
+        return decision and {"group": decision["group"], "helpsFrom": decision["helpsFrom"], "decideBy": decision["decideBy"],
+                             "expectedLateAvoidedIfDecidedToday": decision["expectedLateAvoidedIfDecidedToday"],
+                             "lateValueAvoidedIfDecidedToday": decision["lateValueAvoidedIfDecidedToday"]}
+
+    old = {action_key(d): d for d in before["decisions"]}
+    new = {action_key(d): d for d in after["decisions"]}
+    moved = []
+    for key in list(new) + [k for k in old if k not in new]:
+        was, now = old.get(key), new.get(key)
+        if was and now and (was["group"], was["decideBy"]) == (now["group"], now["decideBy"]):
+            continue
+        shown = now or was
+        entry = {"type": shown["type"], "before": facts(was), "after": facts(now)}
+        for name in ("shipment", "orderPolicy"):
+            if name in shown:
+                entry[name] = shown[name]
+        moved.append(entry)
+    return {"expectedLate": figure("expectedLate"), "expectedLateValue": figure("expectedLateValue"),
+            "decisions": moved, "unchanged": len(new) - sum(1 for d in moved if d["after"] and d["before"]) - sum(1 for d in moved if d["after"] and not d["before"])}

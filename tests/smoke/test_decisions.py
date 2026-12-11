@@ -210,6 +210,57 @@ class Simulations(unittest.TestCase):
                 self.assertIn(decision.get("issueStatus"), ("open", "closed"), decision["type"])
 
 
+class SupplierNews(unittest.TestCase):
+    """A trial run with a new arrival day for one shipment: POST /simulations with arrivalOverrides."""
+
+    def news(self):
+        """The first expedite candidate of the plan, said to arrive three days after its promise."""
+        twin, model = contest("plan")
+        plain = decisions.plan(twin, model, iterations=20, seed=7)
+        sid = next(d["shipment"]["shipmentId"] for d in plain["decisions"] if d["type"] == "expedite")
+        return twin, model, plain, sid, twin.inbound[sid]["committed"] + 3
+
+    def test_the_trial_run_equals_the_csv_route_with_the_same_news(self):
+        twin, model, plain, sid, late = self.news()
+        status, body = api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": "plan", "pin": False, "arrivalOverrides": {sid: date.fromordinal(late).isoformat()}})
+        self.assertEqual(status, 201, body)
+        want = decisions.plan(twin, model, iterations=20, seed=7, arrival_overrides={sid: late})
+        self.assertEqual(body["baseline"], want["baseline"])
+        self.assertEqual([(d["type"], d["group"], d["decideBy"]) for d in body["decisions"]], [(d["type"], d["group"], d["decideBy"]) for d in want["decisions"]])
+        self.assertEqual([(row["shipmentId"], row["arrival"]) for row in body["arrivalOverrides"]], [(sid, date.fromordinal(late).isoformat())])
+        # The change is against the same run without the news.
+        change = decisions.compare(plain, want)
+        self.assertEqual(body["change"]["expectedLate"], change["expectedLate"])
+        self.assertEqual([(d["type"], d["before"] and d["before"]["decideBy"], d["after"] and d["after"]["decideBy"]) for d in body["change"]["decisions"]],
+                         [(d["type"], d["before"] and d["before"]["decideBy"], d["after"] and d["after"]["decideBy"]) for d in change["decisions"]])
+        # Not asserted: that a date after the promised one leaves more orders late. The plan
+        # already allows for the supplier's usual delays, so a firm date can be better news.
+
+    def test_news_changes_neither_the_plan_people_decide_on_nor_the_sco_issues(self):
+        _, _, _, sid, late = self.news()
+        _, before = api("decisions?demand=plan")
+        api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": "plan", "pin": False, "arrivalOverrides": {sid: date.fromordinal(late).isoformat()}})
+        _, after = api("decisions?demand=plan")
+        self.assertEqual(after["id"], before["id"])
+        self.assertNotIn("arrivalOverrides", after)
+        self.assertEqual([(d.get("issueId"), d.get("issueStatus")) for d in after["decisions"]], [(d.get("issueId"), d.get("issueStatus")) for d in before["decisions"]])
+
+    def test_news_is_refused_outside_a_trial_run_and_for_a_shipment_that_is_not_open(self):
+        _, _, _, sid, late = self.news()
+        status, body = api("simulations", "POST", {"demand": "plan", "arrivalOverrides": {sid: date.fromordinal(late).isoformat()}})
+        self.assertEqual((status, body["error"]["code"]), (400, "news_needs_trial_run"))
+        status, body = api("simulations", "POST", {"pin": False, "arrivalOverrides": {"NO-SUCH-SHIPMENT": "2026-12-20"}})
+        self.assertEqual((status, body["error"]["code"]), (400, "unknown_shipment"))
+        status, body = api("simulations", "POST", {"pin": False, "arrivalOverrides": {sid: "2026-11-01"}})
+        self.assertEqual((status, body["error"]["code"]), (400, "invalid_arrival"))
+
+    def test_every_open_shipment_is_listed_for_the_form(self):
+        # A fresh run: a plan stored by an earlier version of the code has no such list.
+        _, body = api("simulations", "POST", {"iterations": 10, "demand": "plan", "pin": False})
+        twin, _ = contest("plan")
+        self.assertEqual(sorted(s["shipmentId"] for s in body["openShipments"]), sorted(twin.inbound))
+
+
 class ResolveIssue(unittest.TestCase):
     def test_unknown_issue_and_missing_note(self):
         self.assertEqual(api("issues/%s/resolve" % quote("DC|expedite|NOPE", safe=""), "POST", {"note": "done"})[0], 404)

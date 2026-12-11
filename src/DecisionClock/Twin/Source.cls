@@ -40,6 +40,15 @@ ClassMethod Raw() As %DynamicObject
 
 /// Runs a query and returns its rows as objects keyed by column alias.
 /// Columns named in `numeric` become JSON numbers (empty becomes 0); the rest are strings.
+/// 1 when the shipment is one the planner reads as on its way: the same condition as the
+/// inbound rows of Raw(), with a committed date.
+ClassMethod IsOpenShipment(id As %String) As %Boolean
+{
+    set n = 0
+    &sql(SELECT COUNT(*) INTO :n FROM SC_Data.SupplyShipment WHERE uid = :id AND actualTimeOfArrival IS NULL AND committedTimeOfArrival IS NOT NULL AND (status IS NULL OR UPPER(status) <> 'CANCELLED'))
+    return n > 0
+}
+
 ClassMethod Rows(sql As %String, numeric As %String = "", args...) As %DynamicArray
 {
     set statement = ##class(%SQL.Statement).%New()

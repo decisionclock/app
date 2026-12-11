@@ -121,6 +121,11 @@
   .picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 -6px; }
   .picks button { border: 1px solid var(--rule); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
   .picks button:hover { border-color: var(--open); }
+  .news select, .news input[type=date] { flex: 0 1 auto; min-width: 0; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
+  .news .record { align-items: center; }
+  .news #news-result p { margin: 10px 0 0; max-width: 72ch; }
+  .news #news-result ul { margin: 6px 0 0; padding-left: 18px; }
+  .news #news-result li { color: var(--ink); font-size: 14px; }
   .record input { flex: 1; min-width: 220px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); }
   table { border-collapse: collapse; width: 100%; background: var(--panel); border-radius: var(--radius); overflow: hidden; }
   caption { text-align: left; font: 600 17px/1.3 var(--display); padding: 0 0 8px; }
@@ -203,6 +208,18 @@
       <span><i style="border-top:2px dashed var(--shut);height:0"></i>No longer helps</span>
       <span><i style="background:repeating-linear-gradient(135deg, var(--open) 0 4px, #8585f2 4px 8px)"></i>Inspect before the first pick</span>
     </div>
+
+    <details class="news" id="news">
+      <summary>News from a supplier: what if a shipment comes on another day?</summary>
+      <form class="record" id="news-form">
+        <select id="news-shipment" aria-label="Shipment" required></select>
+        <label class="note" for="news-day">now arrives on</label>
+        <input type="date" id="news-day" required>
+        <button class="act quiet" id="news-run">Try it</button>
+      </form>
+      <p class="note">A trial run on the same simulated futures as the plan above. Nothing is saved: the plan, the SCO issues and the shipment stay as they are.</p>
+      <div id="news-result" aria-live="polite"></div>
+    </details>
 
     <div class="detail" id="detail" hidden>
       <div>
@@ -380,8 +397,45 @@ function renderInEffect() {
     list.map(d => `<li>${esc(actionTitle(d))}${d.decideOn && d.decideOn > p.asOf ? ", from " + esc(day(d.decideOn)) : ""}${d.note ? " <span class=\"note\">" + esc(d.note) + "</span>" : ""}</li>`).join("") + "</ul></div>" : "";
 }
 
+// News from a supplier: a trial run with one shipment on a new day, compared with the same
+// run without it. The form is filled by hand; nothing here is saved.
+function renderNews() {
+  const p = state.plan, select = $("news-shipment"), kept = select.value;
+  select.innerHTML = (p.openShipments || []).map(s => `<option value="${esc(s.shipmentId)}" data-committed="${esc(s.committed)}">${esc(s.supplierName)}, ${esc(s.shipmentId)}, promised ${esc(day(s.committed))}</option>`).join("");
+  if (kept && [...select.options].some(o => o.value === kept)) select.value = kept;
+  $("news").hidden = !select.options.length;
+  $("news-day").min = p.asOf;
+  if (!$("news-day").value && select.selectedOptions[0]) $("news-day").value = select.selectedOptions[0].dataset.committed;
+  $("news-result").innerHTML = "";
+}
+function windowText(f) {
+  return !f ? "not offered" : f.group === "no_longer_helps" ? "no longer helps" : (f.group === "decide_today" ? "decide by " : "can wait until ") + day(f.decideBy);
+}
+function renderNewsResult(r) {
+  const c = r.change, news = r.arrivalOverrides[0], late = c.expectedLate, value = c.expectedLateValue;
+  const diff = late.change, sign = diff > 0 ? "more" : "fewer";
+  const head = "If the shipment " + news.shipmentId + " from " + news.supplierName + " arrives on " + day(news.arrival) + " instead of " + day(news.committed) + ", about " + one(late.after) + " orders ship late instead of " + one(late.before) +
+    (diff ? " (" + one(Math.abs(diff)) + " " + sign + ")" : " (no change)") + "." +
+    (value && value.change ? " In money, the late orders are worth " + money(value.after) + " instead of " + money(value.before) + "." : "");
+  const moved = c.decisions.map(d => "<li>" + esc(actionTitle(d)) + ": was " + esc(windowText(d.before)) + ", now " + esc(windowText(d.after)) + "</li>").join("");
+  $("news-result").innerHTML = "<p>" + esc(head) + "</p>" +
+    (moved ? "<p>What changes among the decisions:</p><ul>" + moved + "</ul>" : "<p>No decision changes its group or its last day.</p>") +
+    `<p class="note">Trial simulation ${esc(r.id)}. The arrival day is taken as certain; every other shipment is simulated as before. The plan above already allows for this supplier's usual delays, so a firm date can leave fewer orders late even when it is after the promised one.</p>`;
+}
+$("news-shipment").onchange = () => { $("news-day").value = $("news-shipment").selectedOptions[0].dataset.committed; $("news-result").innerHTML = ""; };
+$("news-form").onsubmit = async event => {
+  event.preventDefault(); clearError();
+  const p = state.plan, q = p.params || {}, body = {demand: state.demand, pin: false, arrivalOverrides: {[$("news-shipment").value]: $("news-day").value}};
+  // The same futures as the plan on the page: only the news differs.
+  for (const name of ["iterations", "seed", "horizon", "expediteDays", "minLeadDays", "threshold", "forecastShare"]) if (q[name] !== undefined) body[name] = q[name];
+  $("news-run").disabled = true; $("news-result").innerHTML = '<p class="note">Simulating, up to a minute…</p>';
+  try { renderNewsResult(await call("/simulations", {method: "POST", body: JSON.stringify(body)})); }
+  catch (error) { $("news-result").innerHTML = ""; fail(error); }
+  $("news-run").disabled = false;
+};
+
 function renderBrief() {
-  renderInEffect();
+  renderInEffect(); renderNews();
   const p = state.plan, b = p.baseline;
   $("asof").textContent = "Snapshot of " + day(p.asOf) + " " + p.asOf.slice(0, 4);
   renderHeadline();

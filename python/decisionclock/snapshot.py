@@ -18,7 +18,7 @@ from datetime import date, timedelta
 
 from . import decisions
 from .montecarlo import DelayModel
-from .twin import Twin
+from .twin import Twin, to_day
 
 MAX_PLAN_KITS = 5
 DEFAULT_POLICY = {"minShelfLifeDays": 21, "earlyShipDays": 1, "inboundShelfLifeDays": 60}
@@ -186,14 +186,16 @@ def plan_json(payload):
     snapshot = build(request["raw"], p["horizon"], p.get("policy"), p.get("demand", "firm"), float(p.get("forecastShare", 1.0)))
     twin = Twin(snapshot)
     model = DelayModel(delay_history(request["raw"]))
-    result = decisions.plan(
-        twin, model,
+    options = dict(
         iterations=int(p.get("iterations", 200)), seed=int(p.get("seed", 20261211)),
         expedite_days=int(p.get("expediteDays", 2)), min_lead_days=int(p.get("minLeadDays", 1)),
         threshold=float(p.get("threshold", 1.0)),
         accepted=p.get("accepted"),
         exposed=request.get("exposed"),
     )
+    # News from a supplier: {shipment id: "YYYY-MM-DD"}. The plan is the one with the news.
+    news = {sid: to_day(str(day)[:10]) for sid, day in (p.get("arrivalOverrides") or {}).items()}
+    result = decisions.plan(twin, model, arrival_overrides=news, **options)
     planned = sum(1 for o in snapshot["orders"] if o.get("forecast"))
     result["snapshot"] = {
         "hash": canonical_hash(snapshot), "demand": snapshot["demand"], "policy": snapshot["policy"],
@@ -203,7 +205,18 @@ def plan_json(payload):
     }
     result["suppliers"] = {supplier: model.describe(supplier) for supplier in sorted(model.history)}
     ordered_by = {r["id"]: r.get("customer") for r in request["raw"].get("orders", [])}
-    add_names(result, request["raw"].get("names"), [dict(o, customer=ordered_by.get(o["id"])) for o in snapshot["orders"]])
+    named_orders = [dict(o, customer=ordered_by.get(o["id"])) for o in snapshot["orders"]]
+    add_names(result, request["raw"].get("names"), named_orders)
+    supplier_names = {r["id"]: r["name"] for r in (request["raw"].get("names") or {}).get("suppliers", []) if r.get("name")}
+    # Every shipment still on its way, for the form that takes news about one.
+    result["openShipments"] = [{"shipmentId": s["id"], "supplier": s["supplier"], "supplierName": supplier_names.get(s["supplier"], s["supplier"]), "committed": s["committed"]}
+                               for s in sorted(snapshot["inbound"], key=lambda s: (s["committed"], s["id"]))]
+    if news:
+        for row in result["arrivalOverrides"]:
+            row["supplierName"] = supplier_names.get(row["supplier"], row["supplier"])
+        # The same run without the news, on the same scenarios: only the news differs.
+        plain = add_names(decisions.plan(twin, model, **options), request["raw"].get("names"), named_orders)
+        result["change"] = decisions.compare(plain, result)
     currencies = sorted({r["currency"] for r in request["raw"].get("prices", []) if r.get("currency")})
     result["currency"] = currencies[0] if len(currencies) == 1 else None
     priced = kit_prices(request["raw"])

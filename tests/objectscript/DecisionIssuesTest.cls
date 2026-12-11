@@ -265,6 +265,48 @@ Method TestAnnotateAddsTheLiveIssueState()
     do $$$AssertEquals(result.decisions.%Get(0).issueStatus, "open")
 }
 
+Method OpenShipment() As %String
+{
+    set id = ""
+    &sql(SELECT TOP 1 uid INTO :id FROM SC_Data.SupplyShipment WHERE actualTimeOfArrival IS NULL AND committedTimeOfArrival IS NOT NULL AND (status IS NULL OR UPPER(status) <> 'CANCELLED') ORDER BY uid)
+    return id
+}
+
+Method News(id As %String, day As %String, pin As %Boolean = 0) As %String
+{
+    set params = {"arrivalOverrides": {}}
+    do params.arrivalOverrides.%Set(id, day)
+    do params.%Set("pin", pin, "boolean")
+    return $piece(##class(DecisionClock.Simulation).Validate(params), "|")
+}
+
+Method TestSupplierNewsIsForTrialRunsOnOpenShipments()
+{
+    set id = ..OpenShipment()
+    do $$$AssertNotEquals(id, "", "the contest data has a shipment on its way")
+    do $$$AssertEquals(..News(id, "2026-12-20"), "")
+    do $$$AssertEquals(..News(id, "2026-12-20", 1), "news_needs_trial_run")
+    do $$$AssertEquals(..News("NO-SUCH-SHIPMENT", "2026-12-20"), "unknown_shipment")
+    do $$$AssertEquals(..News(id, "2026-12-10"), "invalid_arrival")
+    do $$$AssertEquals(..News(id, "2027-06-01"), "invalid_arrival")
+    do $$$AssertEquals(..News(id, "next week"), "invalid_arrival")
+    do $$$AssertEquals($piece(##class(DecisionClock.Simulation).Validate({"pin": false, "arrivalOverrides": ["a"]}), "|"), "invalid_arrivaloverrides")
+    do $$$AssertEquals($piece(##class(DecisionClock.Simulation).Validate({"pin": false, "arrivalOverrides": "soon"}), "|"), "invalid_arrivaloverrides")
+    // No news is no news, pinned or not.
+    set params = {"arrivalOverrides": {}}
+    do $$$AssertEquals(##class(DecisionClock.Simulation).Validate(params), "")
+    do $$$AssertEquals(params.%GetTypeOf("arrivalOverrides"), "unassigned")
+}
+
+Method TestAShipmentThatHasArrivedIsNotOpen()
+{
+    set id = ""
+    &sql(SELECT TOP 1 uid INTO :id FROM SC_Data.SupplyShipment WHERE actualTimeOfArrival IS NOT NULL ORDER BY uid)
+    do $$$AssertNotEquals(id, "")
+    do $$$AssertEquals(##class(DecisionClock.Twin.Source).IsOpenShipment(id), 0)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Source).IsOpenShipment(..OpenShipment()), 1)
+}
+
 Method TestValidateFillsDefaultsAndRejectsBadInput()
 {
     set params = {}
