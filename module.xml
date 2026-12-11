@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Export generator="Cache" version="25">
+  <Document name="decision-clock.ZPM">
+    <Module>
+      <Name>decision-clock</Name>
+      <Version>1.0.0</Version>
+      <Description>Decision Clock: for a warehouse manager on InterSystems Supply Chain Orchestrator: supplier KPIs, next-expiring lot API, humidity alerts and the last day each corrective action still works</Description>
+      <Keywords>supply chain,SCO,embedded python,analytics</Keywords>
+      <Packaging>module</Packaging>
+      <SystemRequirements Version="&gt;=2026.1"/>
+      <SourcesRoot>src</SourcesRoot>
+      <!-- Listed one by one on purpose: the classes in src-deferred/ and the unit tests share the
+           DecisionClock package but must not be compiled with the rest (see DecisionClock.Setup.LoadDeferred). -->
+      <Resource Name="DecisionClock.Humidity.PKG"/>
+      <Resource Name="DecisionClock.Pipeline.PKG"/>
+      <Resource Name="DecisionClock.REST.PKG"/>
+      <Resource Name="DecisionClock.Twin.PKG"/>
+      <Resource Name="DecisionClock.Config.CLS"/>
+      <Resource Name="DecisionClock.Delivery.CLS"/>
+      <Resource Name="DecisionClock.Fefo.CLS"/>
+      <Resource Name="DecisionClock.Kpi.CLS"/>
+      <Resource Name="DecisionClock.Orders.CLS"/>
+      <Resource Name="DecisionClock.Overview.CLS"/>
+      <Resource Name="DecisionClock.Py.CLS"/>
+      <Resource Name="DecisionClock.Setup.CLS"/>
+      <Resource Name="DecisionClock.ShelfLife.CLS"/>
+      <Resource Name="DecisionClock.Simulation.CLS"/>
+      <Resource Name="DecisionClock.Cube.Inventory.CLS"/>
+      <Resource Name="DecisionClock.Cube.SalesOrder.CLS"/>
+      <Resource Name="DecisionClock.Cube.SalesOrderLine.CLS"/>
+      <Resource Name="DecisionClock.Cube.SupplierDelivery.CLS"/>
+      <FileCopy Name="python/" Target="${mgrdir}decisionclock/python/"/>
+      <FileCopy Name="ui/" Target="${mgrdir}decisionclock/ui/"/>
+      <FileCopy Name="data/synthetic/" Target="${mgrdir}decisionclock/data/synthetic/"/>
+      <FileCopy Name="src-deferred/" Target="${mgrdir}decisionclock/src-deferred/"/>
+      <Invokes>
+        <Invoke Class="DecisionClock.Setup" Method="InstallPackage" Phase="Activate" When="After" CheckStatus="true">
+          <Arg>${mgrdir}decisionclock/</Arg>
+          <Arg>${root}data/contest/</Arg>
+        </Invoke>
+      </Invokes>
+    </Module>
+  </Document>
+</Export>
