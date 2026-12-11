@@ -37,7 +37,7 @@ make check       # optional: run all tests
 
 `make bootstrap` takes about two minutes and is safe to repeat. Then open:
 
-- Interface (Monday brief, Decision Clock, next lot): <http://127.0.0.1:52773/decisionclock/api/ui>
+- Interface (decisions, what if, customers, warehouse, next lot): <http://127.0.0.1:52773/decisionclock/api/ui>
 - Dashboard: <http://127.0.0.1:52773/csp/sc/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=DecisionClock/Warehouse.dashboard>
 - Overview API: <http://127.0.0.1:52773/decisionclock/api/overview>
 
@@ -119,7 +119,7 @@ Any other pipeline can use the same log with one call: `do ##class(DecisionClock
 
 ## How the clock works
 
-![Monday brief: the verdict and the decision calendar](docs/img/monday-brief.jpg)
+![The first view: the verdict and the decision calendar](docs/img/monday-brief.jpg)
 
 ![Decision windows: each bar ends on the last day the action still works](docs/img/decision-clock.jpg)
 
@@ -132,6 +132,7 @@ Most supply chain views rank problems by size. This one ranks decisions by how l
 - **The first screen.** The headline names the most urgent action, the line under it says what it is worth and its last day. Placed orders and planned demand are counted apart, never added into one late figure. "Explain this decision" in the detail panel gives the reasoning in plain sentences built from the plan's own figures; no language model is involved.
 - **Humidity, shelf life and the calendar together.** Stock kept in a storage zone that has been humid appears in the same calendar as "Inspect ... before it ships", with the first day the simulation picks it and the orders that ship from it. Lots still ship in order of expiry and nothing is written off; the row says by when a look is needed. The zone data is the synthetic dataset below.
 - **Start over.** "Start over" at the bottom of the page (`POST /decisions/reset`) forgets the recorded decisions and reopens their SCO issues, for a demonstration or a decision recorded by mistake.
+- **Five views.** *Decisions* holds only the verdict and the calendar; a click on a row opens that decision, with what to record first and the reasoning, the affected orders and a draft message folded under it. *What if* tries news from a supplier. *Customers* lists the orders that will be late whatever is chosen. *Warehouse* has the SCO figures and humidity by zone. *Next lot* is the FEFO lookup. The address keeps the open view.
 - **First visit.** The page opens with a short tour that points at each part in turn (Next, Back, Skip, "Don't show again"); "Show me around" in the header starts it again. The choice is kept in the browser only.
 - **Decisions feed back.** A decision is recorded as done or not done. An action that is done becomes part of the baseline: the next simulation counts the shipment as expedited (or the priority as changed), stops offering that action, and shows the outlook with and without the decisions taken. Orders, stock and shipments in SCO are not changed; the supplier is not contacted.
 
@@ -156,7 +157,7 @@ Base path `/decisionclock/api`, HTTP Basic authentication with an SCO account, J
 | POST | `/decisions/reset` | Forget the recorded decisions and reopen their SCO issues |
 | GET | `/items` | Items that have lots in inventory, with their names |
 | GET | `/items/{itemId}/next-lot` | Next lot to ship and pick plan, with the item's name |
-| GET | `/ui` | The single-page interface: Monday brief, decision detail, next-lot lookup |
+| GET | `/ui` | The single-page interface: decisions, what-if trial, customers to tell, warehouse figures, next-lot lookup |
 | POST | `/simulations` | Runs the twin and the Decision Clock on current SCO data. Optional body: `demand` (`firm` or `plan`), `horizon`, `iterations` (10 to 1000; the default 200 answers in about 12 seconds for placed orders and 22 with planned demand, 1000 in about 46 and 98, and a trial run with news computes the plan twice, 199 seconds at 1000, all measured on an Apple Silicon laptop; the route asks the web gateway to wait up to 10 minutes), `seed`, `expediteDays`, `minLeadDays`, `forecastShare`, `threshold`, `pin` (`false` for a trial run that does not replace the result shown in the interface or touch SCO issues), `arrivalOverrides` (news from a supplier, trial runs only: `{"<shipment id>": "YYYY-MM-DD"}` makes an open shipment arrive on that day in every simulated future; the response then carries `change`, the difference from the same run without the news: expected late orders, their value, and every action whose group or last day moved. Nothing is written to the shipment) |
 | GET | `/results/{id}` | A stored simulation result |
 | GET | `/decisions` | Latest result for `demand=firm` or `demand=plan`; the first call runs one |
@@ -211,7 +212,7 @@ What is tested: both wire formats, every check and every failure, against the st
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `tests/python` | 241 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/python` | 247 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
 | `tests/objectscript` | 73 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
 | `tests/smoke` | 84 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
 
@@ -221,7 +222,7 @@ Last full run: 11 December 2026, `make check` on an Apple Silicon laptop with Do
 
 | Suite | Result |
 |---|---|
-| `tests/python` | 241 of 241 passed |
+| `tests/python` | 247 of 247 passed |
 | `tests/objectscript` | 73 of 73 passed |
 | `tests/smoke` | 84 of 84 passed |
 

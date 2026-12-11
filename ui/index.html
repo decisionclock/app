@@ -99,10 +99,13 @@
   .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 12px 4px 0; font-size: 13px; color: var(--soft); }
   .legend i { display: inline-block; width: 22px; height: 10px; margin-right: 7px; vertical-align: baseline; }
 
-  .detail { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; }
+  [hidden] { display: none !important; }
+  .detail { margin-top: 24px; max-width: 900px; background: var(--panel); border-radius: var(--radius); padding: 22px 26px 18px; }
+  .detail #d-facts { color: var(--soft); }
+  .detail #d-whatif { margin: 14px 0 0; }
   .detail h2, .facts h2, h2.plain { font: 600 24px/1.2 var(--display); margin: 0 0 8px; }
   .detail p { margin: 0 0 10px; max-width: 62ch; }
-  .record { display: flex; gap: 8px; margin: 16px 0 6px; flex-wrap: wrap; }
+  .record { display: flex; gap: 8px; margin: 8px 0 6px; flex-wrap: wrap; }
   .ineffect { background: var(--panel); border-left: 5px solid var(--tape); border-radius: var(--radius); padding: 12px 18px; margin-bottom: 14px; }
   .ineffect ul { margin: 6px 0 0; padding-left: 18px; }
   .record .switch button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
@@ -120,12 +123,13 @@
   .tour-card :focus-visible { outline-color: var(--open); }
   header .help { background: transparent; border: 1px solid var(--header-soft); color: var(--header-ink); border-radius: 999px; padding: 5px 14px; cursor: pointer; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { .tour-hole { transition: none; } }
-  .picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 -6px; }
+  .picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; }
   .picks button { border: 1px solid var(--rule); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
   .picks button:hover { border-color: var(--open); }
   .news select, .news input[type=date] { flex: 0 1 auto; min-width: 0; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
   .news .record { align-items: center; }
   .draft { margin: 12px 0 4px; }
+  #customers #counts { max-width: 90ch; margin: 18px 0 0; }
   .draft textarea { width: 100%; max-width: 72ch; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
   .draft select { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; max-width: 100%; }
   .news textarea { width: 100%; max-width: 72ch; margin-top: 12px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; }
@@ -144,7 +148,8 @@
   table.orders td:first-child, table.orders th { white-space: normal; }
   table.orders th.r { min-width: 104px; }
   .plainlink { background: none; border: 0; padding: 0; font: inherit; color: var(--open); text-decoration: underline; cursor: pointer; }
-  details.explain { margin: 10px 0 16px; }
+  details.explain { margin: 10px 0 0; border-top: 1px solid var(--floor); padding-top: 10px; }
+  details.explain .tables { margin-top: 12px; }
   details.explain summary { cursor: pointer; font-weight: 600; }
   details.explain p { margin: 10px 0 0; max-width: 68ch; }
   table.orders td small { display: block; font-size: 13px; color: var(--soft); }
@@ -221,14 +226,14 @@
 
 
     <div class="detail" id="detail" hidden>
-      <div>
-        <h2 id="d-title"></h2>
-        <p id="d-sub"></p>
-        <details class="explain" id="d-explain"><summary>Explain this decision</summary><div id="d-why"></div><p class="note" id="d-ship"></p></details>
-        <div id="d-draft"></div>
-        <div id="d-resolve"></div>
-      </div>
-      <div class="tables"><div id="d-helped"></div><div id="d-hurt"></div></div>
+      <h2 id="d-title"></h2>
+      <p id="d-sub"></p>
+      <p id="d-facts"></p>
+      <div id="d-resolve"></div>
+      <details class="explain" id="d-explain"><summary>Why</summary><div id="d-why"></div><p class="note" id="d-ship"></p></details>
+      <details class="explain" id="d-orders"><summary id="d-orders-title">Orders affected</summary><div class="tables"><div id="d-helped"></div><div id="d-hurt"></div></div></details>
+      <details class="explain" id="d-message"><summary>Draft a message</summary><div id="d-draft"></div></details>
+      <p id="d-whatif"></p>
     </div>
   </section>
 
@@ -247,15 +252,15 @@
         <input type="date" id="news-day" required>
         <button class="act quiet" id="news-run">Try it</button>
       </form>
-      <p class="note">A trial run on the same simulated futures as the plan above. Nothing is saved: the plan, the SCO issues and the shipment stay as they are.</p>
+      <p class="note">A trial run on the same simulated futures as the decisions. Nothing is saved: the plan, the SCO issues and the shipment stay as they are.</p>
       <div id="news-result" aria-live="polite"></div>
     </div>
   </section>
 
   <section id="customers" hidden>
     <p class="lead wide">Customers to tell now</p>
-    <p class="sub" id="counts"></p>
     <p class="sub" id="nothelped"></p>
+    <p class="note" id="counts"></p>
     <div id="notice"></div>
   </section>
 
@@ -616,8 +621,9 @@ function orderTable(title, rows, empty, after, total) {
   if (!rows.length) return `<p class="note"><b>${esc(title)}.</b> ${esc(empty)}</p>`;
   if (total > rows.length) title += " (the " + rows.length + " most affected of " + total + ")";
   const odds = (p, after) => `<span class="odds ${after ? "after" : ""}"><i style="width:${Math.round(p * 100)}%"></i></span>${pct(p)}`;
-  return `<table class="orders"><caption>${esc(title)}</caption><tr><th>Order</th><th class="r">Late if nothing changes</th><th class="r">${esc(after)}</th></tr>${rows.map(r =>
-    `<tr><td>${orderName(r)}</td><td class="r">${odds(r.lateProbabilityBefore)}</td><td class="r">${odds(r.lateProbabilityAfter, true)}</td></tr>`).join("")}</table>`;
+  return `<table class="orders"><caption>${esc(title)}</caption><tr><th>Order</th><th class="r">Late if nothing changes</th><th class="r">${esc(after)}</th></tr>${rows.map((r, i) =>
+    `<tr${i >= 5 ? ' class="extra" hidden' : ""}><td>${orderName(r)}</td><td class="r">${odds(r.lateProbabilityBefore)}</td><td class="r">${odds(r.lateProbabilityAfter, true)}</td></tr>`).join("")}</table>` +
+    (rows.length > 5 ? `<p class="note"><button type="button" class="plainlink" data-more>Show all ${rows.length}</button></p>` : "");
 }
 function moneyLine(d, p) {
   if (d.lateValueAvoidedIfDecidedToday === undefined || !p.baseline.expectedLateValue) return "";
@@ -691,8 +697,9 @@ function renderInspection(c, p) {
     "Humidity changes nothing in the calculation and nothing is written off: this is a list of what to look at and by when. The zone readings and the assignment of items to zones are this project's synthetic data, not contest data."
   ].map(t => "<p>" + esc(t) + "</p>").join("");
   $("d-ship").textContent = "";
-  $("d-resolve").innerHTML = '<p class="note">Nothing to record here: SCO already holds the humidity issue. The lots are listed under Humidity by storage zone below and can be looked up on the Next lot page.</p>';
-  $("d-helped").innerHTML = ""; $("d-hurt").innerHTML = ""; $("d-draft").innerHTML = "";
+  $("d-resolve").innerHTML = '<p class="note">Nothing to record here: SCO already holds the humidity issue. The lots are on the Warehouse page, by storage zone, and can be looked up on the Next lot page.</p>';
+  $("d-helped").innerHTML = ""; $("d-hurt").innerHTML = ""; $("d-draft").innerHTML = ""; $("d-facts").textContent = ""; $("d-whatif").innerHTML = "";
+  $("d-orders").hidden = true; $("d-message").hidden = true; $("d-explain").open = true;
 }
 function renderDetail() {
   const d = state.selected, p = state.plan;
@@ -704,16 +711,31 @@ function renderDetail() {
       : opensLater(d, p) ? "Decided today this does not save a whole order; it does if decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + (gapDaysText(d) ? ", except on " + gapDaysText(d) : "") + ". The orders below are for a decision on " + day(d.helpsFrom) + "."
       : d.group === "decide_today" ? "The last day this still works is " + day(d.decideBy) + "."
       : "This can wait: it still works if decided by " + day(d.decideBy) + ".");
+  // One line of what it is worth and how sure that is; the reasoning is under Why.
+  const worth = d.lateValueAvoidedIfDecidedToday, inPlaced = d.lateValueAvoidedPlacedOrders;
+  $("d-facts").textContent = d.group === "no_longer_helps" ? "" : [
+    worth > 0.5 ? "Decided today it keeps about " + money(roughly(worth)) + " of orders on time" + (p.snapshot.planOrders && inPlaced !== undefined ? ", " + money(inPlaced) + " of it in orders customers have placed; the rest is planned demand." : ".") : "",
+    d.difficulty && CALLS[d.difficulty.label] && !decided(d) ? callLine(d) : ""].filter(Boolean).join(" ");
+  $("d-explain").open = false; $("d-orders").hidden = false; $("d-orders").open = false;
+  $("d-orders-title").textContent = "Orders affected: " + (d.ordersHelpedTotal || 0) + " helped, " + (d.ordersHurtTotal || 0) + " made later";
+  $("d-whatif").innerHTML = d.shipment ? '<button type="button" class="plainlink" id="d-whatif-go">What if this shipment comes on another day?</button>' : "";
+  if (d.shipment) $("d-whatif-go").onclick = () => {
+    show("whatif");
+    const select = $("news-shipment");
+    if ([...select.options].some(o => o.value === d.shipment.shipmentId)) { select.value = d.shipment.shipmentId; select.onchange(); }
+  };
   $("d-why").innerHTML = explain(d, p).map(t => "<p>" + esc(t) + "</p>").join("");
   const h = d.shipment && d.shipment.supplierHistory;
   $("d-ship").textContent = d.shipment ? "Shipment " + d.shipment.shipmentId + " from " + supplierName(d.shipment) + " (" + d.shipment.supplier + ") carries " + d.shipment.items.map(i => i.quantity + " " + (i.name || i.item) + " (" + i.item + ")").join(", ") + "; " + promised(d.shipment) + "." +
     (h ? " This supplier delivered late in " + pct(h.lateShare) + " of " + h.sampleSize + " past shipments" + (h.basis === "pooled" ? " (all suppliers together: its own history is too short)" : "") + "." : "") : "";
   $("d-resolve").innerHTML = d.issueId && d.issueStatus !== "closed"
-    ? `<div class="picks" id="picks" aria-label="Common decisions">${suggestions(d).map(s => `<button type="button" data-choice="${s.choice}">${esc(s.text)}</button>`).join("")}</div><form class="record" id="resolve"><span class="switch" id="choice" role="group" aria-label="Decision"><button type="button" data-choice="accepted" aria-pressed="false">Do it</button><button type="button" data-choice="declined" aria-pressed="false">Don't</button></span><input id="note" placeholder="What did you decide?" aria-label="What did you decide?" required maxlength="500"><button class="act" id="record" disabled>Record decision</button></form><p class="note">Pick a common decision, or choose Do it or Don't and write your own note. Recording closes the SCO issue; an action you do is counted as in effect from the next simulation, which starts right away.</p>`
+    ? `<div class="picks" id="picks" aria-label="Common decisions">${suggestions(d).map(s => `<button type="button" data-choice="${s.choice}">${esc(s.text)}</button>`).join("")}<button type="button" data-other>Other…</button></div><form class="record" id="resolve" hidden><span class="switch" id="choice" role="group" aria-label="Decision"><button type="button" data-choice="accepted" aria-pressed="false">Do it</button><button type="button" data-choice="declined" aria-pressed="false">Don't</button></span><input id="note" placeholder="What did you decide?" aria-label="What did you decide?" required maxlength="500"><button class="act" id="record" disabled>Record decision</button></form><p class="note">Recording closes the SCO issue. An action you do counts from the next simulation, which starts right away.</p>`
     : d.issueId ? '<p class="note">Decision recorded' + (d.issueChoice === "declined" ? ": not doing this" : "") + '. The SCO issue for this action is closed.</p>' : "";
   $("d-helped").innerHTML = orderTable("Orders helped by " + actionDoing(d) + ": chance of being late", d.ordersHelped, "No order changes by 10 points or more.", actionShort(d), d.ordersHelpedTotal);
   $("d-hurt").innerHTML = orderTable("Orders made later by " + actionDoing(d), d.ordersHurt, "None.", actionShort(d), d.ordersHurtTotal);
-  if (d.shipment && d.group !== "no_longer_helps" && !decided(d)) draftBox("d-draft", "supplier_expedite", d.shipment.shipmentId); else $("d-draft").innerHTML = "";
+  const drafts = d.shipment && d.group !== "no_longer_helps" && !decided(d);
+  if (drafts) draftBox("d-draft", "supplier_expedite", d.shipment.shipmentId); else $("d-draft").innerHTML = "";
+  $("d-message").hidden = !drafts; $("d-message").open = false;
   const form = $("resolve");
   let choice = "";
   const choose = value => {
@@ -723,7 +745,10 @@ function renderDetail() {
   };
   if (form) $("choice").onclick = event => { if (event.target.dataset.choice) choose(event.target.dataset.choice); };
   if (form) $("picks").onclick = event => {
-    if (event.target.tagName === "BUTTON") { $("note").value = event.target.textContent; choose(event.target.dataset.choice); $("note").focus(); }
+    if (event.target.tagName !== "BUTTON") return;
+    form.hidden = false;
+    if (event.target.dataset.other === undefined) { $("note").value = event.target.textContent; choose(event.target.dataset.choice); }
+    $("note").focus();
   };
   if (form) form.onsubmit = async event => {
     event.preventDefault(); clearError();
@@ -843,6 +868,7 @@ addEventListener("keydown", event => {
 $("tour-open").onclick = startTour;
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.view));
+addEventListener("hashchange", () => show(location.hash.slice(1)));
 document.querySelectorAll("[data-demand]").forEach(b => b.onclick = () => { state.demand = b.dataset.demand; const again = state.stale === state.demand; if (again) state.stale = null; loadPlan(again); });
 $("rerun").onclick = () => loadPlan(true);
 $("clock").addEventListener("click", event => {
@@ -853,6 +879,12 @@ $("clock").addEventListener("click", event => {
   document.querySelectorAll(".clock-row").forEach(r => r.setAttribute("aria-current", r === row && !!state.selected));
   renderDetail();
   if (state.selected) $("detail").scrollIntoView({block: "nearest", behavior: "smooth"});
+});
+$("detail").addEventListener("click", event => {
+  if (event.target.dataset.more === undefined) return;
+  const holder = event.target.closest("p");
+  holder.previousElementSibling.querySelectorAll("tr.extra").forEach(row => row.hidden = false);
+  holder.remove();
 });
 // The item can be typed as a code or picked by name; the list holds what is in stock.
 let stockItems = [];

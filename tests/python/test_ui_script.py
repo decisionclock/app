@@ -74,6 +74,19 @@ class Layout(unittest.TestCase):
         self.assertEqual(legend.count("<span>"), 2)
         self.assertIn("Decide today", legend)
 
+    def test_a_decision_shows_what_to_do_first_and_keeps_the_rest_folded(self):
+        panel = re.search(r'<div class="detail" id="detail" hidden>.*?\n    </div>\n', self.markup, re.S).group(0)
+        order = [panel.index('id="%s"' % name) for name in ("d-title", "d-sub", "d-facts", "d-resolve", "d-explain", "d-orders", "d-message")]
+        self.assertEqual(order, sorted(order))
+        for name in ("d-explain", "d-orders", "d-message"):
+            self.assertRegex(panel, r'<details[^>]*id="%s"' % name)
+            self.assertNotRegex(panel, r'<details[^>]*id="%s"[^>]* open' % name)
+        # The note and Do it / Don't appear once a common decision or Other is picked.
+        self.assertIn('id="resolve" hidden', self.page)
+        self.assertIn("Other…", self.page)
+        # A hidden element stays hidden whatever its class lays out.
+        self.assertIn("[hidden] { display: none !important; }", self.page)
+
     def test_the_tour_points_at_things_that_exist(self):
         steps = re.findall(r'\{at: "([^"]+)", title:', self.page)
         self.assertTrue(2 <= len(steps) <= 6, steps)
