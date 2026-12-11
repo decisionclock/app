@@ -53,6 +53,18 @@ class HumidityAlerts(unittest.TestCase):
         self.assertGreaterEqual(self.state["feed"]["successes"], 1)
         self.assertEqual(self.state["feed"]["consecutiveFailures"], 0)
 
+    def test_feed_status_agrees_with_the_pipeline_statistics(self):
+        status, state = api("humidity/refresh", "POST", {})
+        self.assertEqual(status, 200, state)
+        weather = next(p for p in api("pipelines")[1]["pipelines"] if p["pipeline"] == "weather")
+        feed = state["feed"]
+        self.assertEqual(feed["pollingState"], weather["state"])
+        self.assertEqual(feed["consecutiveFailures"], weather["consecutiveFailures"])
+        self.assertEqual(feed["expectedIntervalMinutes"], weather["expectedIntervalMinutes"])
+        # Just polled with success: fresh readings and a live feed.
+        self.assertEqual((feed["status"], feed["readingsStatus"], feed["pollingState"]), ("ok", "ok", "healthy"))
+        self.assertLessEqual(feed["minutesSinceLastRun"], 1)
+
     def test_latest_reading_is_the_last_observed_hour(self):
         self.assertEqual(self.state["latest"]["observedAt"], NOW)
         self.assertEqual(self.state["latest"]["humidity"], dict(self.series)[NOW])

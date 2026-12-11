@@ -3,7 +3,13 @@
 Class DecisionClock.Humidity.State
 {
 
-ClassMethod Get() As %DynamicObject
+/// The pipeline whose runs say whether the weather feed is still polled.
+Parameter PIPELINE = "weather";
+
+/// now is the real UTC time "YYYY-MM-DD HH:MM:SS" the polling health is judged at; the
+/// default is the current time, and tests pass a later one. The readings themselves are
+/// judged against the snapshot time, as everything else in the snapshot is.
+ClassMethod Get(now As %String = "") As %DynamicObject
 {
     set warehouse = ##class(DecisionClock.Config).WarehouseId()
     set threshold = ##class(DecisionClock.Config).HumidityThreshold()
@@ -35,14 +41,30 @@ ClassMethod Get() As %DynamicObject
     }
     set state.warehouseTemperatureProvenance = "user_assumption"
 
-    set feed = {"status": (summary.feedStatus), "url": (##class(DecisionClock.Config).WeatherUrl())}
+    // Two clocks: the readings are fresh or old against the snapshot time, the polling is
+    // alive or silent against the real one. The feed is "ok" only when both are.
+    set polling = ..Polling(now)
+    set pollingState = $select($isobject(polling): polling.state, 1: "")
+    set feed = {"status": (..FeedStatus(summary.feedStatus, pollingState)), "url": (##class(DecisionClock.Config).WeatherUrl())}
+    set feed.readingsStatus = summary.feedStatus
+    if $isobject(polling) {
+        set feed.pollingState = polling.state
+        set feed.lastRun = polling.lastRun
+        do feed.%Set("minutesSinceLastRun", polling.minutesSinceLastRun, "number")
+        do feed.%Set("expectedIntervalMinutes", polling.expectedIntervalMinutes, "number")
+    } else {
+        do feed.%Set("pollingState", "", "null")
+    }
     set feed.lastSuccess = $get(^DecisionClock.Feed("weather", "lastSuccess"))
     do feed.%Set("successes", +$get(^DecisionClock.Feed("weather", "successes")), "number")
     do feed.%Set("failures", +$get(^DecisionClock.Feed("weather", "failures")), "number")
-    do feed.%Set("consecutiveFailures", +$get(^DecisionClock.Feed("weather", "consecutiveFailures")), "number")
-    if feed.consecutiveFailures > 0 {
-        set feed.lastFailure = $get(^DecisionClock.Feed("weather", "lastFailure"))
-        set feed.lastError = $get(^DecisionClock.Feed("weather", "lastError"))
+    // The run log is the one source of the failure streak, so that /humidity and /pipelines
+    // cannot disagree; the feed counters stand in only when no run has been logged.
+    set streak = $select($isobject(polling): polling.consecutiveFailures, 1: +$get(^DecisionClock.Feed("weather", "consecutiveFailures")))
+    do feed.%Set("consecutiveFailures", +streak, "number")
+    if streak > 0 {
+        set feed.lastFailure = $select($isobject(polling) && (polling.lastFailure '= ""): polling.lastFailure, 1: $get(^DecisionClock.Feed("weather", "lastFailure")))
+        set feed.lastError = $select($isobject(polling) && (polling.lastError '= ""): polling.lastError, 1: $get(^DecisionClock.Feed("weather", "lastError")))
     }
     if readings.%Size() > 0 set feed.source = readings.%Get(0).source
     set state.feed = feed
@@ -79,9 +101,37 @@ ClassMethod Get() As %DynamicObject
     set state.notes = [
         "The alert is raised from outdoor relative humidity in the weather feed, as the task requires.",
         "Warehouse-equivalent humidity is an estimate from the dew point and an assumed indoor temperature. It is not a measurement inside the warehouse and only sets the priority of an alert.",
-        "A failed or stale feed is reported as such and is never read as low humidity."
+        "A failed or stale feed is reported as such and is never read as low humidity. feed.status is ok only while the readings are fresh and the feed is still polled on time; feed.pollingState is the state GET /pipelines gives."
     ]
     return state
+}
+
+/// The run statistics of the weather pipeline at the real time now, or "" when no run of it
+/// has been logged. The same figures GET /pipelines gives.
+ClassMethod Polling(now As %String = "") As %DynamicObject
+{
+    set it = ##class(DecisionClock.Pipeline.Log).Stats(now).%GetIterator()
+    while it.%GetNext(.i, .entry) {
+        if entry.pipeline = ..#PIPELINE return entry
+    }
+    return ""
+}
+
+/// One status of the feed from its two sides: the readings ("ok", "stale" or "unavailable",
+/// by the snapshot clock) and the polling ("healthy", "failing", "down" or "stale" by the
+/// real clock, "" when no run is logged).
+/// - "unavailable": there is no valid observed reading at all.
+/// - "stale": polling has stopped, or the newest reading is old.
+/// - "down", "failing": the last polls failed (three or more, or one or two in a row).
+/// - "ok": the readings are fresh and the last poll succeeded in time.
+/// Silence outranks failures, as it does in the pipeline state: a feed nobody polls
+/// records no new failure.
+ClassMethod FeedStatus(readings As %String, polling As %String) As %String
+{
+    if readings = "unavailable" return "unavailable"
+    if polling = "stale" return "stale"
+    if (polling = "down") || (polling = "failing") return polling
+    return readings
 }
 
 ClassMethod Copy(from As %DynamicObject, to As %DynamicObject, key As %String)

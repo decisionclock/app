@@ -150,4 +150,60 @@ Method TestUnreachableFeedIsRecordedAndKeepsTheLastKnownData()
     do $$$AssertEquals(##class(DecisionClock.Humidity.State).Get().feed.consecutiveFailures, 0)
 }
 
+/// The readings are judged by the snapshot clock, the polling by the real one; either can
+/// take the feed out of "ok".
+Method TestTheFeedStatusCombinesReadingsAndPolling()
+{
+    for case = "ok|healthy|ok", "ok||ok", "ok|stale|stale", "ok|failing|failing", "ok|down|down", "stale|healthy|stale", "stale|down|down", "unavailable|healthy|unavailable", "unavailable|stale|unavailable" {
+        do $$$AssertEquals(##class(DecisionClock.Humidity.State).FeedStatus($piece(case, "|", 1), $piece(case, "|", 2)), $piece(case, "|", 3), case)
+    }
+}
+
+Method TestAFeedThatIsNoLongerPolledStopsBeingOk()
+{
+    do $$$AssertStatusOK(##class(DecisionClock.Humidity.Pipeline).PollNow())
+    set now = ##class(DecisionClock.Humidity.State).Get()
+    do $$$AssertEquals(now.feed.status, "ok")
+    do $$$AssertEquals(now.feed.pollingState, "healthy")
+    do $$$AssertTrue(now.feed.minutesSinceLastRun <= 1)
+    // One missed poll is not yet silence.
+    do $$$AssertEquals(##class(DecisionClock.Humidity.State).Get($system.SQL.DATEADD("mi", 90, $zdatetime($ztimestamp, 3, 1))).feed.status, "ok")
+    // The same readings three hours of real time later, with no poll in between.
+    set later = ##class(DecisionClock.Humidity.State).Get($system.SQL.DATEADD("mi", 180, $zdatetime($ztimestamp, 3, 1)))
+    do $$$AssertEquals(later.feed.status, "stale")
+    do $$$AssertEquals(later.feed.pollingState, "stale")
+    do $$$AssertEquals(later.feed.readingsStatus, "ok")
+    do $$$AssertTrue(later.feed.minutesSinceLastRun >= 179)
+    do $$$AssertEquals(later.feed.expectedIntervalMinutes, 60)
+    do $$$AssertEquals(later.latest.humidity, now.latest.humidity)
+    // A poll brings it back.
+    do $$$AssertStatusOK(##class(DecisionClock.Humidity.Pipeline).PollNow())
+    do $$$AssertEquals(##class(DecisionClock.Humidity.State).Get().feed.status, "ok")
+}
+
+Method TestRepeatedFailuresShowInTheFeedStatusAndARecoveryClearsThem()
+{
+    do $$$AssertStatusOK(##class(DecisionClock.Humidity.Pipeline).PollNow())
+    set ^DecisionClock.Config("weatherUrl") = "http://weather-mock:8080/no-such-path"
+    do $$$AssertStatusNotOK(##class(DecisionClock.Humidity.Pipeline).PollNow())
+    set feed = ##class(DecisionClock.Humidity.State).Get().feed
+    do $$$AssertEquals(feed.status, "failing")
+    do $$$AssertEquals(feed.consecutiveFailures, 1)
+    do $$$AssertStatusNotOK(##class(DecisionClock.Humidity.Pipeline).PollNow())
+    do $$$AssertStatusNotOK(##class(DecisionClock.Humidity.Pipeline).PollNow())
+    set feed = ##class(DecisionClock.Humidity.State).Get().feed
+    do $$$AssertEquals(feed.status, "down")
+    do $$$AssertEquals(feed.consecutiveFailures, 3)
+    // The humidity state and the pipeline statistics tell the same story.
+    set polling = ##class(DecisionClock.Humidity.State).Polling()
+    do $$$AssertEquals(feed.pollingState, polling.state)
+    do $$$AssertEquals(feed.lastError, polling.lastError)
+
+    kill ^DecisionClock.Config("weatherUrl")
+    do $$$AssertStatusOK(##class(DecisionClock.Humidity.Pipeline).PollNow())
+    set feed = ##class(DecisionClock.Humidity.State).Get().feed
+    do $$$AssertEquals(feed.status, "ok")
+    do $$$AssertEquals(feed.consecutiveFailures, 0)
+}
+
 }
