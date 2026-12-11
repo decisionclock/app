@@ -225,6 +225,22 @@ Method TestResetForgetsTheDecisionAndReopensItsIssue()
     do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Reset(..Uid()), 0)
 }
 
+/// A reset scoped to one decision forgets that one only; a uid with nothing recorded forgets none.
+Method TestAScopedResetLeavesTheOtherDecisionsAsTheyAre()
+{
+    do ##class(DecisionClock.Twin.Issues).Sync(..Result(1, "decide_today"))
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Close(..Uid(), "Expedited with the carrier."), 200)
+    do ##class(DecisionClock.Twin.Issues).Record(..Uid(), "accepted", "Expedited with the carrier.", 2, 1)
+    do ##class(DecisionClock.Twin.Issues).Record("DC|reallocate|smallest_first-unittest", "declined", "Keeping the due-date order")
+    set kept = ^DecisionClock.Decision(..Uid())
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Reset("DC|expedite|NO-SUCH-SHIPMENT"), 0)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Reset("DC|reallocate|smallest_first-unittest"), 1)
+    do $$$AssertEquals(##class(DecisionClock.Twin.Issues).Choice("DC|reallocate|smallest_first-unittest"), "")
+    do $$$AssertTrue(^DecisionClock.Decision(..Uid()) = kept)
+    set issue = ##class(SC.Data.Issue).uidIndexOpen(..Uid())
+    do $$$AssertEquals(issue.status, "closed")
+}
+
 Method TestIssueClosedByAPersonIsNotReopened()
 {
     do ##class(DecisionClock.Twin.Issues).Sync(..Result(1, "decide_today"))

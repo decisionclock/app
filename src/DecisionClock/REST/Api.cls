@@ -177,12 +177,30 @@ ClassMethod Decisions() As %Status
 }
 
 /// POST /decisions/reset - forgets every recorded decision and reopens its SCO issue.
-/// The next simulation offers the actions again.
+/// The next simulation offers the actions again. With a body {"issueId": "<id>"} only the
+/// decision recorded for that issue is forgotten; an id with no recorded decision forgets
+/// nothing and answers {"reset": 0}.
 ClassMethod ResetDecisions() As %Status
 {
     try {
+        set text = %request.Content
+        if $isobject(text) set text = text.Read(100000)
+        set request = $select($zstrip(text, "<>W") = "": {}, 1: {}.%FromJSON(text))
+    } catch ex {
+        return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    }
+    if '$isobject(request) || 'request.%IsA("%DynamicObject") return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    // A key that is present must name one decision: an empty or non-text id never widens
+    // the request to every decision.
+    set only = ""
+    set type = request.%GetTypeOf("issueId")
+    if type '= "unassigned" {
+        set only = request.issueId
+        if (type '= "string") || (only = "") return ..Fail(400, "invalid_issue_id", "issueId must be the id of one issue, as a non-empty string.")
+    }
+    try {
         set body = {}
-        do body.%Set("reset", ##class(DecisionClock.Twin.Issues).Reset(), "number")
+        do body.%Set("reset", ##class(DecisionClock.Twin.Issues).Reset(only), "number")
     } catch ex {
         return ..Fail(500, "internal_error", ex.DisplayString())
     }

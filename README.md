@@ -201,7 +201,7 @@ Base path `/decisionclock/api`, HTTP Basic authentication with an SCO account, J
 | GET | `/health` | Service status and snapshot date |
 | GET | `/overview` | Headline figures for suppliers, stock, sales orders and humidity, each with its definition and the names of the SCO KPIs holding the same numbers |
 | GET | `/suppliers` | On-time rate, lateness and overdue open shipments per supplier, worst first; `pageSize`, `pageIndex` |
-| POST | `/decisions/reset` | Forget the recorded decisions and reopen their SCO issues |
+| POST | `/decisions/reset` | Forget the recorded decisions and reopen their SCO issues. With `{"issueId": "..."}` only the decision recorded for that issue |
 | GET | `/items` | Items that have lots in inventory, with their names |
 | GET | `/items/{itemId}/next-lot` | Next lot to ship and pick plan, with the item's name |
 | GET | `/ui` | The single-page interface: decisions, what-if trial, customers to tell, warehouse figures, next-lot lookup |

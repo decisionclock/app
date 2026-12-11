@@ -348,9 +348,23 @@ class ResolveIssue(unittest.TestCase):
 
 
 class Ui(unittest.TestCase):
-    def test_reset_with_nothing_recorded_changes_nothing(self):
-        status, body = api("decisions/reset", "POST", {})
+    def test_a_scoped_reset_of_nothing_leaves_the_recorded_decisions_as_they_are(self):
+        # Never the unscoped reset in a smoke test: this stack may hold decisions a person
+        # recorded, and it would forget them all. Forgetting itself is covered on test
+        # records by tests/objectscript/DecisionIssuesTest.cls.
+        def recorded():
+            plan = api("decisions?demand=plan")[1]
+            rows = [(d.get("issueId"), d.get("issueStatus"), d.get("issueChoice")) for d in plan["decisions"]]
+            return rows, [(d.get("issueId"), d.get("note"), d.get("decidedAt")) for d in plan["decisionsInEffect"]]
+
+        before = recorded()
+        status, body = api("decisions/reset", "POST", {"issueId": "DC|expedite|NO-SUCH-SHIPMENT"})
         self.assertEqual((status, body), (200, {"reset": 0}))
+        # An id that names no single decision is refused, not read as "every decision".
+        for bad in ("", None, 7, ["DC|expedite|NO-SUCH-SHIPMENT"]):
+            status, body = api("decisions/reset", "POST", {"issueId": bad})
+            self.assertEqual((status, body["error"]["code"]), (400, "invalid_issue_id"), bad)
+        self.assertEqual(recorded(), before)
 
     def test_interface_page_is_served(self):
         from test_sco_api import call
