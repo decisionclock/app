@@ -1,0 +1,13 @@
+set d = ##class(%DeepSee.Dashboard.Definition).%OpenId(1)
+write "dash: ", d.fullName, " widgets=", d.widgets.Count(), !
+set p = ##class(%DeepSee.Dashboard.Pivot).%New()
+set p.name = "ProbePivot", p.folderName = "Probe", p.cubeName = "DecisionClockSupplierDelivery"
+set r = ##class(%DeepSee.Dashboard.PivotLevel).%New() set r.spec = "[supplier].[H1].[name].Members" do p.rowLevels.Insert(r)
+set c = ##class(%DeepSee.Dashboard.PivotLevel).%New() set c.spec = "[outcome].[H1].[outcome].Members" do p.columnLevels.Insert(c)
+set m = ##class(%DeepSee.Dashboard.PivotLevel).%New() set m.spec = "[Measures].[%COUNT]" do p.measures.Insert(m)
+write "save pivot: ", $system.Status.GetErrorText(p.%Save()), !
+do ##class(%DeepSee.UserLibrary.Utils).%Export(d.fullName, "/tmp/decisionclock-ut/dash.xml", 0)
+do ##class(%DeepSee.UserLibrary.Utils).%Export("Probe/ProbePivot.pivot", "/tmp/decisionclock-ut/pivot.xml", 0)
+for f = "dash", "pivot" { set s = ##class(%Stream.FileCharacter).%New() do s.LinkToFile("/tmp/decisionclock-ut/"_f_".xml") write "=== ", f, " size=", s.Size, ! write s.Read(6000), ! }
+write "mdx: ", p.%GetMDX(), !
+halt

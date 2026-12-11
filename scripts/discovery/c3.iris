@@ -1,0 +1,15 @@
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, ClassName, Enabled, Category FROM Ens_Config.Item WHERE Production = 'SC.Core.BP.SCDefaultProduction' ORDER BY Name")
+while rs.%Next() { write rs.Name, " | ", rs.ClassName, " | ", rs.Enabled, " | ", rs.Category, ! }
+write "running=", ##class(Ens.Director).IsProductionRunning(), !
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name FROM %Dictionary.CompiledMethod WHERE parent = 'SC.Core.Tasks.UpdateKPIIssue'")
+while rs.%Next() { write "UpdateKPIIssue.", rs.Name, ! }
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, FormalSpec FROM %Dictionary.CompiledMethod WHERE parent = 'SC.Core.API.KPI.KpiApiImpl' AND Origin = 'SC.Core.API.KPI.KpiApiImpl'")
+while rs.%Next() { write "KpiApiImpl.", rs.Name, "(", rs.FormalSpec, ")", ! }
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID FROM %Dictionary.CompiledClass WHERE ID %STARTSWITH 'SC.Core.' AND (ID LIKE '%Integration%' OR ID LIKE '%Pipeline%' OR ID LIKE '%Inbound%' OR ID LIKE '%.BS.%' OR ID LIKE '%Sensor%' OR ID LIKE '%Weather%' OR ID LIKE '%Environment%')")
+while rs.%Next() { write "cls ", rs.ID, ! }
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'SC_Data' ORDER BY TABLE_NAME")
+write "SC_Data: " while rs.%Next() { write rs.%GetData(1), " " }
+write !
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, TaskClass, Suspended FROM %SYS.Task WHERE NameSpace = 'SC'")
+while rs.%Next() { write "task ", rs.Name, " | ", rs.TaskClass, " | ", rs.Suspended, ! }
+halt

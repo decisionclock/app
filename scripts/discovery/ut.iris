@@ -1,0 +1,5 @@
+write "ipm=",##class(%Dictionary.CompiledClass).%ExistsId("%IPM.Main"),!
+do ##class(%File).CreateDirectoryChain("/tmp/decisionclock-ut")
+set ^UnitTestRoot = "/tmp/decisionclock-ut"
+do ##class(%UnitTest.Manager).RunTest(":DecisionClock.Tests.DeliveryTest", "/noload/nodelete")
+halt

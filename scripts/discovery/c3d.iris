@@ -1,0 +1,9 @@
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT uid, name, coordinates, latitude, longitude FROM SC_Data.Location WHERE uid = 'LOC-WARE-001'")
+do rs.%Display()
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, Type, Parameters FROM %Dictionary.CompiledProperty WHERE parent = 'SC.Data.Issue' AND Name IN ('severity','urgency','status','triggerType','issueCategory','description','issueData','impactedObjectId','uid')")
+while rs.%Next() { write rs.Name, " ", rs.Type, " ", rs.Parameters, ! }
+write "deployedProd=", ##class(%Dictionary.ClassDefinition).%OpenId("SC.Core.BP.SCDefaultProduction").Deployed, !
+write "probeclass super=", ##class(%Dictionary.ClassDefinition).%OpenId("SC.Data.ProbeReading").Super, !
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, Type, Parameters FROM %Dictionary.CompiledProperty WHERE parent = 'SC.Data.ProbeReading' AND Name IN ('observedAt','humidity','uid')")
+while rs.%Next() { write rs.Name, " ", rs.Type, " ", rs.Parameters, ! }
+halt

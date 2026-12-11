@@ -1,0 +1,6 @@
+set sc=##class(SC.Core.Util.DataLoader).LoadBOM("/opt/decisionclock/data/contest/")
+write "status=",$s(sc=1:"OK",1:$system.Status.GetErrorText(sc)),!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) n, COUNT(isAlternate) alt, SUM(quantity) q FROM SC_Data.BOM") do rs.%Next() write "bom=",rs.n," alt=",rs.alt," qty=",rs.q,!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TOP 3 uid, productId, itemId, parentItemId, quantity, unitOfMeasure, isAlternate FROM SC_Data.BOM") while rs.%Next() { write rs.uid,"|",rs.productId,"|",rs.itemId,"|",rs.parentItemId,"|",rs.quantity,"|",rs.unitOfMeasure,"|",rs.isAlternate,! }
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TOP 3 severity, sqlcode, SUBSTRING(message,1,300) m FROM %SQL_Diag.Message WHERE diagResult=(SELECT MAX(ID) FROM %SQL_Diag.Result) AND sqlcode<0") while rs.%Next() { write "MSG ",rs.%GetData(2)," ",rs.%GetData(3),! }
+halt

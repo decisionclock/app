@@ -1,0 +1,5 @@
+zn "%SYS"
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT Name, Enabled, ChangePassword, ExpirationDate, Roles FROM Security.Users WHERE Name IN ('SuperUser','superuser','_SYSTEM','Admin','CSPSystem','UnknownUser')")
+while rs.%Next() { write rs.%GetData(1)," enabled=",rs.%GetData(2)," changePwd=",rs.%GetData(3)," exp=",rs.%GetData(4)," roles=",rs.%GetData(5),! }
+write "check SuperUser/SYS: ",$system.Security.CheckUserPassword("SuperUser","SYS"),!
+halt

@@ -1,0 +1,7 @@
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT TOP 3 uid, productId, siteLocationId, quantity, quantityUom, expirationDate, lotNumber, status, quantityReserved FROM SC_Data.ProductInventory ORDER BY expirationDate")
+do rs.%Display()
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT quantityUom, COUNT(*) n, COUNT(DISTINCT productId) p, COUNT(DISTINCT siteLocationId) l FROM SC_Data.ProductInventory GROUP BY quantityUom")
+do rs.%Display()
+write !,$system.Python.Import("sys").path.%ToString(),!
+write ##class(%Dictionary.CompiledProperty).%OpenId("SC.Data.ProductInventory||expirationDate").Type,!
+halt

@@ -1,0 +1,3 @@
+set sc=##class(SC.Core.Util.DataLoader).LoadData("/opt/decisionclock/data/contest/")
+write "status=",$s(sc=1:"OK",1:$system.Status.GetErrorText(sc)),!
+halt

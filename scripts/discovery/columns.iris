@@ -1,0 +1,17 @@
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TABLE_NAME t, COLUMN_NAME c, DATA_TYPE d, IS_NULLABLE n FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA='SC_Data' AND TABLE_NAME IN ('BOM','Carrier','Customer','DemandPlan','InventoryThreshold','Issue','Location','Product','ProductInventory','ProductSupplier','PurchaseOrder','PurchaseOrderLine','SalesOrder','SalesOrderLine','SalesShipment','SalesShipmentLine','Supplier','SupplyShipment','SupplyShipmentLine') ORDER BY TABLE_NAME, ORDINAL_POSITION")
+set prev="" while rs.%Next() { if rs.t'=prev { write !,"## ",rs.t,": " set prev=rs.t } write rs.c,"(",$e(rs.d,1,4),$s(rs.n="NO":"!",1:""),") " }
+write !,"-- FK",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TABLE_NAME t, COLUMN_NAME c, REFERENCED_TABLE_NAME r FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='SC_Data' AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY 1,2")
+while rs.%Next() { write rs.t,".",rs.c,"->",rs.r,"; " }
+write !,"-- KPI defs",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TABLE_SCHEMA s, TABLE_NAME t FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA IN ('SC_Core_Analytics_KPI','SC_Core','SC_Core_BP','SC_Core_Data_Internal') ORDER BY 1,2")
+while rs.%Next() { write rs.s,".",rs.t,"; " }
+write !,"-- classes with Load/Import/Upload in SC.*",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT Name FROM %Dictionary.CompiledClass WHERE Name %STARTSWITH 'SC.' AND (Name LIKE '%Load%' OR Name LIKE '%Import%' OR Name LIKE '%Upload%' OR Name LIKE '%Dashboard%' OR Name LIKE '%Csv%' OR Name LIKE '%CSV%')")
+while rs.%Next() { write rs.Name,"; " }
+write !,"-- web apps",!
+zn "%SYS"
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT Name, NameSpace, DispatchClass FROM Security.Applications WHERE NameSpace='SC'")
+while rs.%Next() { write rs.Name," -> ",rs.DispatchClass,"; " }
+write !
+halt

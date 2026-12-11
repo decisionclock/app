@@ -1,0 +1,10 @@
+set sc = $system.OBJ.LoadDir("/opt/decisionclock/src/", "ck", .errors, 1)
+if 'sc { write !, "Compilation FAILED", ! halt }
+set ^UnitTestRoot = "/opt/decisionclock/tests/"
+do ##class(%UnitTest.Manager).RunTest("objectscript", "/nodelete")
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) AS total, SUM(CASE WHEN Status = 1 THEN 1 ELSE 0 END) AS passed FROM %UnitTest_Result.TestMethod WHERE TestCase->TestSuite->TestInstance = (SELECT MAX(ID) FROM %UnitTest_Result.TestInstance) AND Name %STARTSWITH 'Test'")
+do rs.%Next()
+write !, "UNITTESTS total=", rs.total, " passed=", +rs.passed, !
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT TestCase->Name AS c, Name AS m FROM %UnitTest_Result.TestMethod WHERE TestCase->TestSuite->TestInstance = (SELECT MAX(ID) FROM %UnitTest_Result.TestInstance) AND Status <> 1")
+while rs.%Next() { write "FAILED ", rs.c, ".", rs.m, ! }
+halt

@@ -1,0 +1,14 @@
+write "ZV=",$zv,!
+write "prod=",##class(Ens.Director).GetActiveProductionName(),!
+write "ipm=",##class(%Dictionary.CompiledClass).%ExistsId("%IPM.Main"),"/",##class(%Dictionary.CompiledClass).%ExistsId("%ZPM.PackageManager"),!
+try { set sys=##class(%SYS.Python).Import("sys") write "py=",sys.version,! } catch e { write "pyerr=",e.DisplayString(),! }
+try { set m=##class(%SYS.Python).Import("numpy") write "numpy=",m."__version__",! } catch e { write "numpy: none",! }
+try { set m=##class(%SYS.Python).Import("scipy") write "scipy=",m."__version__",! } catch e { write "scipy: none",! }
+try { set m=##class(%SYS.Python).Import("requests") write "requests=",m."__version__",! } catch e { write "requests: none",! }
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TABLE_SCHEMA s, COUNT(*) n FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA LIKE 'SC%' AND TABLE_TYPE='BASE TABLE' GROUP BY TABLE_SCHEMA")
+while rs.%Next() { write rs.s,"=",rs.n,"; " }
+write !
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TABLE_NAME t FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='SC_Data' AND TABLE_TYPE='BASE TABLE' ORDER BY 1")
+while rs.%Next() { set t=rs.t set c=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) n FROM SC_Data."""_t_"""") do c.%Next() write t,":",c.n,"  " }
+write !
+halt

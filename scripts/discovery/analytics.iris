@@ -1,0 +1,15 @@
+write "-- dashboards",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT fullName, title, owner FROM %DeepSee_Dashboard.Definition") while rs.%Next() { write rs.%GetData(1)," | ",rs.%GetData(2)," | ",rs.%GetData(3),! }
+write "-- folder items",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT fullName, %ClassName() FROM %DeepSee_UserLibrary.FolderItem") while rs.%Next() { write rs.%GetData(1)," [",rs.%GetData(2),"]; " }
+write !,"-- cubes",!
+set sc=##class(%DeepSee.Utils).%GetCubeList(.cubes,"cubes")
+set k="" for { set k=$order(cubes(k)) quit:k=""  write k," facts=",##class(%DeepSee.Utils).%GetCubeFactCount(k)," src=",$lg(cubes(k),4),! }
+write "-- KPI classes / tasks",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT Name FROM %Dictionary.CompiledClass WHERE Name %STARTSWITH 'SC.Core.Analytics.KPI' OR Name %STARTSWITH 'SC.Tasks' OR Name %STARTSWITH 'SC.Core.Tasks' OR Name %STARTSWITH 'SC.Core.API.KPI'") while rs.%Next() { write rs.Name,"; " }
+write !,"-- methods",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT parent, Name, FormalSpec FROM %Dictionary.CompiledMethod WHERE parent IN ('SC.Tasks.MasterTask','SC.Tasks.DailyTask','SC.Core.API.KPI.KpiApiImpl','SC.Core.Util.CubeUtil') AND Origin=parent AND Name NOT LIKE '\%%' ESCAPE '\' ORDER BY 1,2") while rs.%Next() { write rs.parent,"::",rs.Name,"(",$e(rs.FormalSpec,1,90),")",! }
+write "-- csp/sc app + docs",!
+zn "%SYS"
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT Name, Path, AutheEnabled, Enabled FROM Security.Applications WHERE Name LIKE '/csp/sc%' OR Name LIKE '/api/SC%' OR Name LIKE '%deepsee%' OR Name LIKE '/api/atelier%'") while rs.%Next() { write rs.Name," path=",rs.Path," auth=",rs.AutheEnabled," en=",rs.Enabled,! }
+halt

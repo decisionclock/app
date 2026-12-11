@@ -1,0 +1,6 @@
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, FormalSpec, ReturnType FROM %Dictionary.CompiledMethod WHERE parent = 'scmodelAPI.impl' AND Origin = 'scmodelAPI.impl'")
+while rs.%Next() { write "scmodel.", rs.Name, "(", rs.FormalSpec, ") ", rs.ReturnType, ! }
+for m = "SC.Core.API.KPI.IssueApiImpl||UpdateKpiIssues", "SC.Core.Util.KpiIssueUtil||processDatedKpiIssues", "SC.Core.Tasks.UpdateKPIIssue||OnTask" { set d = ##class(%Dictionary.MethodDefinition).%OpenId(m) write "=== ", m, " deployed=", ##class(%Dictionary.ClassDefinition).%OpenId($piece(m,"||")).Deployed, ! if $isobject(d) { do d.Implementation.Rewind() write d.Implementation.Read(6000), ! } }
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, FormalSpec FROM %Dictionary.CompiledMethod WHERE parent = 'SC.Core.Util.KpiIssueUtil' AND Origin = 'SC.Core.Util.KpiIssueUtil'")
+while rs.%Next() { write "KpiIssueUtil.", rs.Name, "(", rs.FormalSpec, ")", ! }
+halt

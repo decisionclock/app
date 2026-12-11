@@ -1,0 +1,3 @@
+for c="SUPPLYSHIPMENTCUBE","PRODUCTINVENTORYCUBE","SALESORDERCUBE","SALESORDERLINECUBE" { set sc=##class(%DeepSee.Utils).%BuildCube(c,0,0) write c," build=",$s(sc=1:"OK",1:$system.Status.GetErrorText(sc))," facts=",##class(%DeepSee.Utils).%GetCubeFactCount(c),! }
+for c="SupplyShipmentCube","ProductInventoryCube","SalesOrderCube","SalesOrderLineCube" { write !,"#### ",c,! set x=##class(%Dictionary.CompiledXData).%OpenId("SC.Core.Analytics.Cube."_c_"||Cube") if x="" { write "no xdata",! continue } set st=x.Data do st.Rewind() while 'st.AtEnd { set l=st.ReadLine() set l=$zstrip(l,"<>W") if (l["<dimension")||(l["<level")||(l["<measure")||(l["<listing")||(l["<cube")||(l["<calculatedMember") { write $e(l,1,330),! } } }
+halt

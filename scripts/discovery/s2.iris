@@ -1,0 +1,4 @@
+for t = "SalesShipmentLine", "SupplyShipmentLine", "DemandPlan", "SalesOrderLine" { set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT TOP 1 * FROM SC_Data."_t) write t, ": " for i=1:1:rs.%ResultColumnCount { write rs.%GetMetadata().columns.GetAt(i).colName, " " } write ! }
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) n, SUM(quantityShipped) q, COUNT(salesOrderLineId) k FROM SC_Data.SalesShipmentLine")
+do rs.%Display()
+halt

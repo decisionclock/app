@@ -1,0 +1,5 @@
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT r.ID, r.errorCount, r.inputRecordCount, r.status, SUBSTRING(r.statement,1,150) st FROM %SQL_Diag.Result r ORDER BY r.ID")
+while rs.%Next() { write rs.%GetData(1)," err=",rs.%GetData(2)," in=",rs.%GetData(3)," ",rs.%GetData(4)," :: ",$tr(rs.%GetData(5),$c(10,13),"  "),! }
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT TOP 4 diagResult, severity, sqlcode, SUBSTRING(message,1,400) m FROM %SQL_Diag.Message WHERE severity<>'completed' AND severity<>'info' ORDER BY diagResult, ID")
+while rs.%Next() { write "MSG ",rs.%GetData(1)," ",rs.%GetData(2)," ",rs.%GetData(3)," ",$tr(rs.%GetData(4),$c(10,13),"  "),! }
+halt

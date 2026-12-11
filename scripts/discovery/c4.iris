@@ -1,0 +1,13 @@
+new $namespace set $namespace="%SYS"
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, NameSpace, DeepSeeEnabled, Enabled, AutheEnabled, DispatchClass FROM Security.Applications WHERE NameSpace = 'SC' OR Name %STARTSWITH '/api/deepsee'")
+while rs.%Next() { write rs.Name, " ns=", rs.NameSpace, " deepsee=", rs.DeepSeeEnabled, " enabled=", rs.Enabled, " auth=", rs.AutheEnabled, " ", rs.DispatchClass, ! }
+set $namespace="SC"
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID FROM %DeepSee_Dashboard.Definition")
+write "dashboards: " while rs.%Next() { write rs.%GetData(1), "; " }
+write !
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID FROM %DeepSee_Dashboard.Pivot")
+write "pivots: " while rs.%Next() { write rs.%GetData(1), "; " }
+write !
+do ##class(%DeepSee.Utils).%GetCubeList(.cubes)
+set c="" for { set c=$order(cubes(c)) quit:c=""  write "cube ", c, ! }
+halt

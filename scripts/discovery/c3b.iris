@@ -1,0 +1,8 @@
+new $namespace set $namespace="%SYS"
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT Name, DispatchClass FROM Security.Applications WHERE Name %STARTSWITH '/api/SC/'")
+while rs.%Next() { set apps(rs.Name) = rs.DispatchClass }
+set $namespace="SC"
+set a="" for { set a=$order(apps(a),1,cls) quit:a=""  write "APP ",a," -> ",cls,! if (a["scbi")||(a["scmodel") { set x=##class(%Dictionary.CompiledXData).%OpenId(cls_"||UrlMap") if $isobject(x) { while 'x.Data.AtEnd { set line=x.Data.ReadLine() if line["<Route" write "  ",$zstrip(line,"<>W"),! } } } }
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT parent, Name, FormalSpec FROM %Dictionary.CompiledMethod WHERE (Name LIKE '%KpiIssue%' OR Name LIKE '%KPIIssue%') AND parent %STARTSWITH 'SC.'")
+while rs.%Next() { write "M ", rs.parent, ".", rs.Name, "(", rs.FormalSpec, ")", ! }
+halt

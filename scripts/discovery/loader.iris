@@ -1,0 +1,15 @@
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT parent, Name, FormalSpec, ReturnType, ClassMethod, Description FROM %Dictionary.CompiledMethod WHERE parent IN ('SC.Core.Util.DataLoader','SC.Core.EmbeddedPython.BulkUploadHelper','SC.Core.API.Data.BulkUploadApiImpl') AND Origin=parent ORDER BY parent, Name")
+while rs.%Next() { write rs.parent,"::",rs.Name,"(",rs.FormalSpec,") -> ",rs.ReturnType," cm=",rs.ClassMethod," // ",$e($tr(rs.Description,$c(13,10),"  "),1,260),! }
+write "-- DeepSee dashboards / pivots in SC",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) n FROM %DeepSee_Dashboard.Definition") do rs.%Next() write "dashboards=",rs.n,!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT name, type, cube, kpiMeasure FROM SC_Core_Analytics_KPI.KpiDefinition k LEFT JOIN SC_Core_Analytics_KPI.DeepseeKpiSpec s ON k.deepseeKpiSpec=s.ID")
+write "sqlcode=",rs.%SQLCODE," ",rs.%Message,!
+while rs.%Next() { write rs.%GetData(1),"|",rs.%GetData(2),"|",rs.%GetData(3),"|",rs.%GetData(4),"; " }
+write !,"-- production items",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT Name, ClassName, Enabled FROM Ens_Config.Item WHERE Production='SC.Core.BP.SCDefaultProduction'")
+while rs.%Next() { write rs.Name," [",rs.ClassName,"] ",rs.Enabled,"; " }
+write !,"-- tasks",!
+set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT Name, TaskClass, Suspended FROM %SYS.Task WHERE NameSpace='SC'")
+while rs.%Next() { write rs.Name," [",rs.TaskClass,"] susp=",rs.Suspended,"; " }
+write !
+halt

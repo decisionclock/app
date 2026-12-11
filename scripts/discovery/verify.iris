@@ -1,0 +1,16 @@
+for t="BOM","Carrier","Customer","DemandPlan","InventoryThreshold","Location","Product","ProductInventory","PurchaseOrder","PurchaseOrderLine","SalesOrder","SalesOrderLine","SalesShipment","SalesShipmentLine","Supplier","SupplyShipment","SupplyShipmentLine","ProductSupplier","Issue" { set c=##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(*) n FROM SC_Data."""_t_"""") do c.%Next() write t,"=",c.n," " }
+write !
+set q(1)="SELECT COUNT(*) n, COUNT(actualTimeOfArrival) ata, COUNT(deliveredDateTime) ddt, COUNT(committedTimeOfArrival) cta, COUNT(requestedTimeOfArrival) rta, COUNT(estimatedTimeOfArrival) eta, COUNT(actualShipDate) asd, COUNT(carrierId) car, COUNT(transportMode) tm, COUNT(latestCoordinate) lc FROM SC_Data.SupplyShipment"
+set q(2)="SELECT status, COUNT(*) n FROM SC_Data.SupplyShipment GROUP BY status"
+set q(3)="SELECT COUNT(*) n, COUNT(lotNumber) lot, COUNT(expirationDate) ex, COUNT(status) st, COUNT(quantityReserved) res, COUNT(quantityUom) uom, COUNT(inventoryValue) val FROM SC_Data.ProductInventory"
+set q(4)="SELECT TOP 2 uid, productId, siteLocationId, quantity, quantityUom, expirationDate FROM SC_Data.ProductInventory"
+set q(5)="SELECT COUNT(*) n, COUNT(committedShipDate) csd, COUNT(committedDeliveryDate) cdd, COUNT(requestedShipDate) rsd, COUNT(orderValue) ov, COUNT(orderCurrency) oc FROM SC_Data.SalesOrder"
+set q(6)="SELECT COUNT(*) n, COUNT(committedDeliveryDate) cdd, COUNT(requestedDeliveryDate) rdd, COUNT(orderValue) ov FROM SC_Data.PurchaseOrder"
+set q(7)="SELECT TOP 2 uid, name, type, productBrand, productCategory, productFamily, standardCost, shelfLife FROM SC_Data.Product"
+set q(8)="SELECT TOP 1 uid, name, type, city, stateProvince, coordinates, latitude, longitude FROM SC_Data.Location WHERE type='Warehouse'"
+set q(9)="SELECT TOP 2 uid, productId, itemId, quantity, unitOfMeasure, isAlternate FROM SC_Data.BOM"
+set q(10)="SELECT TOP 2 uid, productId, locationId, startDate, timeFrameDays, quantity, quantityUom FROM SC_Data.DemandPlan"
+set q(11)="SELECT COUNT(*) n, COUNT(value) v, COUNT(valueCurrency) vc, COUNT(status) st FROM SC_Data.SalesOrderLine"
+set q(12)="SELECT TOP 2 uid, supplyShipmentId, purchaseOrderLineId, purchaseOrderId, productId, quantityShipped, unitOfMeasure FROM SC_Data.SupplyShipmentLine"
+for i=1:1:12 { write "Q",i,": " set rs=##class(%SQL.Statement).%ExecDirect(,q(i)) if rs.%SQLCODE<0 { write "ERR ",rs.%Message,! continue } set md=rs.%GetMetadata() while rs.%Next() { for j=1:1:md.columnCount { write md.columns.GetAt(j).colName,"=",rs.%GetData(j)," " } write "| " } write ! }
+halt

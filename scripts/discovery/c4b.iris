@@ -1,0 +1,11 @@
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT TOP 2 * FROM SC_Data.SalesOrder WHERE orderStatus = 'Open'")
+do rs.%Display()
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT orderStatus, COUNT(*) n, SUM(CASE WHEN committedShipDate < '2026-12-11' THEN 1 ELSE 0 END) shipPast, SUM(CASE WHEN committedDeliveryDate < '2026-12-11' THEN 1 ELSE 0 END) delPast, SUM(CASE WHEN requestedDeliveryDate < '2026-12-11' THEN 1 ELSE 0 END) reqDelPast, SUM(CASE WHEN committedShipDate IS NULL THEN 1 ELSE 0 END) noShip, SUM(CASE WHEN committedDeliveryDate IS NULL THEN 1 ELSE 0 END) noDel, MIN(committedDeliveryDate) mn, MAX(committedDeliveryDate) mx, SUM(orderValue) val FROM SC_Data.SalesOrder GROUP BY orderStatus")
+do rs.%Display()
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT status, COUNT(*) n, SUM(quantity) q, SUM(value) v, COUNT(DISTINCT productId) p FROM SC_Data.SalesOrderLine GROUP BY status")
+do rs.%Display()
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) n, COUNT(inventoryValue) v, COUNT(storageDate) s, SUM(quantity) q FROM SC_Data.ProductInventory")
+do rs.%Display()
+set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT TOP 3 uid, name, type, productCategory, productFamily, productBrand FROM SC_Data.Product ORDER BY uid DESC")
+do rs.%Display()
+halt
