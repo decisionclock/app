@@ -58,6 +58,22 @@ class Layout(unittest.TestCase):
             self.assertNotIn('id="%s"' % name, "".join(section(v) for v in ("brief", "whatif", "customers", "warehouse", "fefo")))
             self.assertIn('id="%s"' % name, self.markup)
 
+    def test_the_first_view_opens_with_the_verdict_and_the_calendar_only(self):
+        hero = re.search(r'<div class="hero">.*?</div>', self.markup, re.S).group(0)
+        self.assertIn('id="headline"', hero)
+        self.assertIn('id="topline"', hero)
+        # The controls are a quiet line above the calendar, not part of the verdict.
+        for control in ('data-demand', 'id="rerun"', 'id="subline"'):
+            self.assertNotIn(control, hero)
+        self.assertIn('id="rerun"', self.markup)
+        self.assertNotIn('id="subline"', self.markup)
+        # A decision opens when its row is clicked; until then one line says so.
+        self.assertIn('id="pick-hint"', self.markup)
+        self.assertNotIn("state.selected = plan.decisions.find", self.page)
+        legend = re.search(r'<div class="legend">.*?</div>', self.markup, re.S).group(0)
+        self.assertEqual(legend.count("<span>"), 2)
+        self.assertIn("Decide today", legend)
+
     def test_the_tour_points_at_things_that_exist(self):
         steps = re.findall(r'\{at: "([^"]+)", title:', self.page)
         self.assertTrue(2 <= len(steps) <= 6, steps)

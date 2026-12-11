@@ -32,20 +32,18 @@
 
   main { padding: 0 36px 60px; max-width: 1320px; margin: 0 auto; }
   .lead { font: 700 64px/1.04 var(--display); letter-spacing: -1.6px; margin: 0 0 14px; max-width: 24ch; }
-  .hero { background: var(--band); color: #fff; padding: 34px calc(50vw - 50%) 30px; margin: 0 calc(50% - 50vw) 28px; }
+  .hero { background: var(--band); color: #fff; padding: 26px calc(50vw - 50%) 22px; margin: 0 calc(50% - 50vw) 14px; }
+  .hero .lead { font-size: 46px; letter-spacing: -1.1px; max-width: 30ch; margin-bottom: 10px; }
   .hero .sub, .hero .note { color: #d3d8f5; }
-  .hero .top { font-size: 21px; line-height: 1.4; margin: 0 0 18px; max-width: 60ch; }
+  .hero .top { font-size: 19px; line-height: 1.4; margin: 0; max-width: 80ch; }
   .hero .top:empty { display: none; }
-  .hero .controls { margin-bottom: 0; }
-  .hero .switch { background: transparent; border-color: #7f8ae0; }
-  .hero .switch button { color: #fff; }
-  .hero .switch button[aria-pressed=true] { background: #fff; color: var(--ink); }
-  .hero .act.quiet { border-color: var(--tape); color: #fff; border-radius: 999px; padding: 8px 18px; }
   .hero :focus-visible { outline-color: var(--tape); }
   .lead.wide { max-width: 30ch; }
   #fefo .lead, #whatif .lead, #customers .lead { color: var(--ink); font-size: 44px; letter-spacing: -1px; margin-top: 34px; }
   .sub { color: var(--soft); margin: 0 0 22px; max-width: 74ch; }
-  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 26px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 12px; font-size: 13px; }
+  .controls .switch button { padding: 4px 10px; }
+  #pick-hint { margin: 14px 4px 0; }
   .switch { display: inline-flex; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 3px; }
   .switch button { border: 0; background: transparent; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
   .switch button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
@@ -57,7 +55,7 @@
 
   /* The clock: one row per action, a bar from today to the last day the action still works. */
   .clock { background: var(--panel); border-radius: var(--radius); padding: 6px 0 4px; overflow-x: auto; }
-  .clock-row, .clock-head { display: grid; grid-template-columns: minmax(230px, 300px) minmax(520px, 1fr) 190px; align-items: stretch; min-width: 900px; }
+  .clock-row, .clock-head { display: grid; grid-template-columns: minmax(260px, 340px) minmax(520px, 1fr) 170px; align-items: stretch; min-width: 950px; }
   .clock-head { color: var(--soft); font-size: 12px; }
   .days { display: grid; grid-template-columns: repeat(var(--n), 1fr); position: relative; }
   .days > span { text-align: center; padding: 8px 0 6px; border-left: 1px solid var(--floor); }
@@ -67,10 +65,12 @@
   .clock-row { border-top: 1px solid var(--floor); cursor: pointer; background: transparent; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; text-align: left; padding: 0; }
   .clock-row:hover, .clock-row[aria-current=true] { background: var(--hover); }
   .clock-row[aria-current=true] .what { box-shadow: inset 5px 0 0 var(--ink); }
-  .what { padding: 14px 16px 14px 20px; }
-  .what strong { display: block; font: 600 17px/1.25 var(--display); }
+  .what { padding: 9px 12px 9px 20px; min-width: 0; align-self: center; }
+  .what strong { display: block; font: 600 15px/1.25 var(--display); }
   .what span { color: var(--soft); font-size: 13px; }
-  .what .call { display: inline-block; margin-top: 5px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 10px; font-size: 11px; letter-spacing: .03em; text-transform: uppercase; color: var(--soft); }
+  .what .line { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+  .what .line > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .what .call { flex: none; padding: 0 7px; border: 1px solid currentColor; border-radius: 10px; font-size: 11px; letter-spacing: .03em; text-transform: uppercase; color: var(--soft); }
   .what .call.close_call, .what .call.trade_off { color: var(--ink); }
   .track { position: relative; }
   .track .days { position: absolute; inset: 0; }
@@ -85,8 +85,10 @@
   .shut-line { position: absolute; top: 50%; left: 0; right: 0; border-top: 2px dashed var(--shut); }
   .shut-label { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); background: var(--panel); padding: 0 8px; font-size: 13px; color: var(--soft); }
   .clock-row:hover .shut-label, .clock-row[aria-current=true] .shut-label { background: var(--hover); }
-  .gain { padding: 12px 20px 12px 12px; text-align: right; align-self: center; }
-  .gain b { font: 700 26px/1 var(--display); display: block; }
+  .gain { padding: 8px 20px 8px 12px; text-align: right; align-self: center; }
+  .gain b { font: 700 21px/1 var(--display); display: block; }
+  .shut-rows { margin: 0; border-top: 1px solid var(--floor); }
+  .shut-rows > summary { padding: 10px 20px; color: var(--soft); font-size: 13px; }
   .gain span { font-size: 12px; color: var(--soft); display: block; }
   .gain .worth { color: var(--ink); margin-top: 4px; white-space: nowrap; }
   .gain b.more { color: var(--closing); }
@@ -198,15 +200,15 @@
     <div class="hero">
     <p class="lead" id="headline">Reading the warehouse…</p>
     <p class="top" id="topline"></p>
-    <p class="sub" id="subline"></p>
+    </div>
+
     <div class="controls">
       <span class="switch" role="group" aria-label="Demand to plan for">
         <button data-demand="plan" aria-pressed="true">Orders and demand plan</button>
         <button data-demand="firm" aria-pressed="false">Placed orders only</button>
       </span>
-      <button class="act quiet" id="rerun">Run simulation again</button>
       <span class="note" id="runinfo"></span>
-    </div>
+      <button class="plainlink" id="rerun">Simulate again</button>
     </div>
 
     <div id="ineffect"></div>
@@ -214,9 +216,8 @@
     <div class="legend">
       <span><i style="background:var(--closing)"></i>Decide today</span>
       <span><i style="background:var(--open)"></i>Can wait until the bar ends</span>
-      <span><i style="border-top:2px dashed var(--shut);height:0"></i>No longer helps</span>
-      <span><i style="background:repeating-linear-gradient(135deg, var(--closing) 0 4px, #ff8b95 4px 8px);margin-right:3px"></i><i style="background:repeating-linear-gradient(135deg, var(--open) 0 4px, #8585f2 4px 8px)"></i>Striped: inspect before the first pick</span>
     </div>
+    <p class="note" id="pick-hint">Click a row to see why, which orders it affects, and to record what you decided.</p>
 
 
     <div class="detail" id="detail" hidden>
@@ -332,6 +333,14 @@ function actionNote(d) {
   if (!d.shipment) return "A change of priority in the warehouse, no supplier involved";
   return cargo(d.shipment) + "; " + promised(d.shipment);
 }
+// One line for a calendar row; the full wording is in the row's tooltip and in the decision panel.
+function rowNote(d) {
+  if (!d.shipment) return "Warehouse priority, no supplier involved";
+  const lines = d.shipment.items.slice().sort((a, b) => b.quantity - a.quantity), first = lines[0].name || lines[0].item;
+  const when = promised(d.shipment);
+  return when.charAt(0).toUpperCase() + when.slice(1) + " · " + first + (lines.length > 1 ? " +" + (lines.length - 1) : "");
+}
+const inspectRowNote = c => c.zoneName + " · " + c.lots + (c.lots === 1 ? " lot" : " lots") + " · humid " + c.hoursAboveThreshold + " of the last 24 h";
 
 function renderClock() {
   const p = state.plan, n = daysBetween(p.asOf, p.horizon) + 1;
@@ -339,7 +348,7 @@ function renderClock() {
     const date = new Date(utc(p.asOf).getTime() + i * 864e5), weekend = [0, 6].includes(date.getUTCDay());
     return `<span class="${i === 0 ? "today" : weekend ? "weekend" : ""}">${extra ? date.toLocaleDateString("en-GB", {weekday: "short", timeZone: "UTC"}) + "<b>" + date.getUTCDate() + "</b>" : ""}</span>`;
   }).join("");
-  const rows = p.decisions.map((d, i) => {
+  const row = (d, i) => {
     let track;
     if (d.group === "no_longer_helps") {
       track = `<span class="shut-line"></span><span class="shut-label">Saves less than one order on any day</span>`;
@@ -354,23 +363,28 @@ function renderClock() {
     }
     const gain = d.expectedLateAvoidedIfDecidedToday;
     return `<button class="clock-row" data-open="${i}" aria-current="${state.selected === d}">
-      <span class="what"><strong>${esc(actionTitle(d))}</strong><span>${esc(actionNote(d))}</span>${callLabel(d)}</span>
+      <span class="what"><strong>${esc(actionTitle(d))}</strong><span class="line"><span title="${esc(actionNote(d))}">${esc(rowNote(d))}</span>${callLabel(d)}</span></span>
       <span class="track"><span class="days" style="--n:${n}">${cells(false)}</span>${track}</span>
       <span class="gain ${gain >= p.threshold ? "" : "none"}">${gainCell(d, gain)}</span>
     </button>`;
-  }).join("");
+  };
+  // What can still be decided comes first; actions that no longer save an order are folded away.
+  const live = [], shut = [];
+  p.decisions.forEach((d, i) => (d.group === "no_longer_helps" ? shut : live).push(row(d, i)));
+  const rows = live.join("");
+  const folded = shut.length ? `<details class="shut-rows"${shut.length && p.decisions.indexOf(state.selected) >= 0 && state.selected.group === "no_longer_helps" ? " open" : ""}><summary>${shut.length} ${shut.length === 1 ? "action no longer saves" : "actions no longer save"} an order, whatever day it is decided</summary>${shut.join("")}</details>` : "";
   // Stock in a humid zone: not a decision to record, a look to take before the first pick.
   const checks = (p.inspections || []).map((c, i) => {
     const width = (daysBetween(p.asOf, c.firstPickDay) + 1) / n * 100;
     return `<button class="clock-row" data-inspect="${i}" aria-current="${state.selected === c}">
-      <span class="what"><strong>${esc(inspectTitle(c))}</strong><span>${esc(inspectNote(c))}</span></span>
+      <span class="what"><strong>Inspect ${esc(c.itemName)} before it ships</strong><span class="line"><span title="${esc(inspectNote(c))}">${esc(inspectRowNote(c))}</span></span></span>
       <span class="track"><span class="days" style="--n:${n}">${cells(false)}</span><span class="bar check ${c.group === "decide_today" ? "closing" : ""}" style="left:0;width:${width}%"></span>
         <span class="bar-label" style="left:${width}%">First picked ${esc(day(c.firstPickDay))}</span></span>
       <span class="gain"><b title="${money(c.valueSupplied)} on average"><small>about</small> ${money(roughly(c.valueSupplied || 1))}</b><span>of orders ship from it</span><span class="worth">about ${Math.round(c.ordersSupplied)} orders</span></span>
     </button>`;
   }).join("");
   $("clock").innerHTML = `<div class="clock-head"><span class="what">Action</span><span class="days" style="--n:${n}">${cells(true)}</span><span class="gain">If we act today (average of ${p.baseline.iterations} simulations)</span></div>` +
-    (rows || '<p class="note" style="padding:16px 20px">No candidate actions for this data.</p>') + checks;
+    (rows || (folded ? "" : '<p class="note" style="padding:16px 20px">No candidate actions for this data.</p>')) + checks + folded;
 }
 
 // True when deciding today does not yet reach the threshold but a later day does.
@@ -395,10 +409,6 @@ function suggestions(d) {
 
 // The first screen answers one question: what should I do today? It names the most
 // urgent action, what it is worth and its last day; everything else is further down.
-function inspectLine(p) {
-  const urgent = (p.inspections || []).filter(c => c.group === "decide_today");
-  return urgent.length ? "Before picking, inspect " + urgent.map(c => c.itemName).join(" and ") + " on the " + lower(urgent[0].zoneName) + "." : "";
-}
 function renderHeadline() {
   const p = state.plan;
   const closing = p.decisions.filter(d => d.group === "decide_today" && !decided(d));
@@ -410,13 +420,10 @@ function renderHeadline() {
     : done ? "Today's decisions are recorded."
     : open ? "Nothing to decide today. " + (open === 1 ? "One window is" : open + " windows are") + " still open."
     : "Nothing you can decide today would save an order.";
-  if (!top) { $("topline").textContent = ""; $("subline").textContent = inspectLine(p); return; }
+  if (!top) { $("topline").textContent = ""; return; }
   const v = top.lateValueAvoidedIfDecidedToday, gain = top.expectedLateAvoidedIfDecidedToday, count = "about " + Math.round(gain) + " fewer late orders";
-  const rest = [urgent > 1 ? (urgent - 1 === 1 ? "One more decision closes" : (urgent - 1) + " more decisions close") + " within " + p.urgentDays + " days" : "", open ? open + (urgent > 1 ? " can wait" : open === 1 ? " decision can wait" : " decisions can wait") : ""].filter(Boolean).join(", ");
   $("topline").textContent = (v > 0.5 ? "It keeps about " + money(roughly(v)) + " of orders on time (" + count + ")." : "It means " + count + ".") +
     " After " + day(top.decideBy) + " it no longer helps.";
-  // The rest of today, in one quieter line.
-  $("subline").textContent = [rest ? rest + "." : "", inspectLine(p)].filter(Boolean).join(" ");
 }
 
 // Decisions already taken: they are part of the outlook above and are not offered again.
@@ -689,7 +696,7 @@ function renderInspection(c, p) {
 }
 function renderDetail() {
   const d = state.selected, p = state.plan;
-  $("detail").hidden = !d;
+  $("detail").hidden = !d; $("pick-hint").hidden = !!d;
   if (!d) return;
   if (d.type === "inspect") return renderInspection(d, p);
   $("d-title").textContent = actionTitle(d);
@@ -744,7 +751,7 @@ async function loadPlan(recalculate) {
     const plan = recalculate ? await call("/simulations", {method: "POST", body: JSON.stringify({demand: state.demand})}) : await call("/decisions?demand=" + state.demand);
     if (mine !== ticket) return;  // a newer request has started
     state.plan = plan;
-    state.selected = plan.decisions.find(d => d.group !== "no_longer_helps") || null;
+    state.selected = null;  // a decision opens when its row is clicked
     renderBrief(); renderDetail();
   } catch (error) { fail(error); $("runinfo").textContent = ""; }
   controls.forEach(c => c.disabled = false);
@@ -755,7 +762,7 @@ async function loadPlan(recalculate) {
 const TOUR = [
   {at: "#headline", title: "The verdict", text: "One sentence for the morning: the most urgent action, what it is worth and the last day it still helps."},
   {at: "#clock", title: "The decision calendar", text: "Each row is one action you could take. Its bar ends on the last day the action still saves orders. Red closes within two days, blue can wait. Click a row to see why, which orders it helps, and to record what you decided."},
-  {at: ".hero .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled as such."},
+  {at: ".controls .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled as such."},
   {at: "#rerun", title: "Simulate again", text: "Replays the warehouse in 200 possible futures with the supplier delays seen in the past. It takes about 20 seconds."},
   {at: "nav", title: "The other pages", text: "What if: try news from a supplier before deciding. Customers: orders that will be late whatever is chosen, with a draft notice. Warehouse: the SCO figures and humidity by storage zone. Next lot: which lot of an item ships next."},
 ];
@@ -841,9 +848,11 @@ $("rerun").onclick = () => loadPlan(true);
 $("clock").addEventListener("click", event => {
   const row = event.target.closest("[data-open], [data-inspect]");
   if (!row) return;
-  state.selected = row.dataset.open !== undefined ? state.plan.decisions[row.dataset.open] : state.plan.inspections[row.dataset.inspect];
-  document.querySelectorAll(".clock-row").forEach(r => r.setAttribute("aria-current", r === row));
+  const picked = row.dataset.open !== undefined ? state.plan.decisions[row.dataset.open] : state.plan.inspections[row.dataset.inspect];
+  state.selected = picked === state.selected ? null : picked;  // a second click closes the panel
+  document.querySelectorAll(".clock-row").forEach(r => r.setAttribute("aria-current", r === row && !!state.selected));
   renderDetail();
+  if (state.selected) $("detail").scrollIntoView({block: "nearest", behavior: "smooth"});
 });
 // The item can be typed as a code or picked by name; the list holds what is in stock.
 let stockItems = [];
