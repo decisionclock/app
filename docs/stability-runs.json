@@ -1,0 +1,2030 @@
+{
+ "asOf": "2026-12-11",
+ "runs": [
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 20261211,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 11.8,
+   "expectedLate": 398.99,
+   "expectedLatePlacedOrders": 145.89,
+   "expectedLateValue": 84748.22,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 11.54,
+     "value": 2839.56,
+     "label": "close_call",
+     "helpShare": 0.69,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.07,
+     "value": 2611.96,
+     "label": "close_call",
+     "helpShare": 0.45,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.08,
+     "value": 1764.55,
+     "label": "close_call",
+     "helpShare": 0.46,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 47.22,
+     "value": 6467.67,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 40.07,
+     "value": 4223.3,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 8
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 1,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 12.0,
+   "expectedLate": 395.72,
+   "expectedLatePlacedOrders": 145.31,
+   "expectedLateValue": 83842.66,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 9.03,
+     "value": 2246.86,
+     "label": "close_call",
+     "helpShare": 0.64,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.34,
+     "value": 1822.99,
+     "label": "close_call",
+     "helpShare": 0.58,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-14",
+     "gain": 7.87,
+     "value": 1967.16,
+     "label": "close_call",
+     "helpShare": 0.56,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 44.08,
+     "value": 5958.4,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 38.47,
+     "value": 4115.42,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 6
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 2,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 12.0,
+   "expectedLate": 400.64,
+   "expectedLatePlacedOrders": 146.4,
+   "expectedLateValue": 85080.5,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 7.67,
+     "value": 1998.51,
+     "label": "close_call",
+     "helpShare": 0.36,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.9,
+     "value": 2687.69,
+     "label": "close_call",
+     "helpShare": 0.75,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 8.47,
+     "value": 2049.4,
+     "label": "close_call",
+     "helpShare": 0.57,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined 7754ad7c",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 47.12,
+     "value": 6215.26,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 41.44,
+     "value": 4454.21,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 9
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 3,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 12.1,
+   "expectedLate": 399.23,
+   "expectedLatePlacedOrders": 146.33,
+   "expectedLateValue": 84687.27,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 8.11,
+     "value": 2041.95,
+     "label": "close_call",
+     "helpShare": 0.37,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 11.03,
+     "value": 2722.78,
+     "label": "close_call",
+     "helpShare": 0.69,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 6.2,
+     "value": 1516.34,
+     "label": "close_call",
+     "helpShare": 0.53,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 47.05,
+     "value": 6487.81,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 40.24,
+     "value": 4335.13,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 4,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 12.2,
+   "expectedLate": 400.57,
+   "expectedLatePlacedOrders": 146.57,
+   "expectedLateValue": 84986.17,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 9.22,
+     "value": 2410.34,
+     "label": "close_call",
+     "helpShare": 0.43,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 11.62,
+     "value": 2958.49,
+     "label": "close_call",
+     "helpShare": 0.68,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 8.41,
+     "value": 2122.44,
+     "label": "close_call",
+     "helpShare": 0.55,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 49.06,
+     "value": 6889.64,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 41.17,
+     "value": 4379.22,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 6
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 20261211,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 20.9,
+   "expectedLate": 396.79,
+   "expectedLatePlacedOrders": 145.76,
+   "expectedLateValue": 84106.1,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 9.79,
+     "value": 2439.48,
+     "label": "close_call",
+     "helpShare": 0.69,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 8.09,
+     "value": 2102.57,
+     "label": "close_call",
+     "helpShare": 0.36,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-14",
+     "gain": 6.96,
+     "value": 1761.87,
+     "label": "close_call",
+     "helpShare": 0.51,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 46.52,
+     "value": 6263.8,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 40.3,
+     "value": 4297.26,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 7
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 1,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 21.4,
+   "expectedLate": 397.21,
+   "expectedLatePlacedOrders": 145.78,
+   "expectedLateValue": 84154.73,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 9.96,
+     "value": 2482.43,
+     "label": "close_call",
+     "helpShare": 0.7,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 6.61,
+     "value": 1659.19,
+     "label": "close_call",
+     "helpShare": 0.56,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-14",
+     "gain": 7.82,
+     "value": 1985.81,
+     "label": "close_call",
+     "helpShare": 0.55,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 45.45,
+     "value": 6181.09,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 39.23,
+     "value": 4194.35,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 6
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 2,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 21.0,
+   "expectedLate": 399.3,
+   "expectedLatePlacedOrders": 146.2,
+   "expectedLateValue": 84699.09,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 7.76,
+     "value": 1997.04,
+     "label": "close_call",
+     "helpShare": 0.37,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.59,
+     "value": 2607.2,
+     "label": "close_call",
+     "helpShare": 0.72,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.14,
+     "value": 1737.8,
+     "label": "close_call",
+     "helpShare": 0.54,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined 7754ad7c",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 47.05,
+     "value": 6206.59,
+     "label": "trade_off",
+     "helpShare": 0.99,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 41.38,
+     "value": 4477.3,
+     "label": "trade_off",
+     "helpShare": 0.99,
+     "gapDays": [],
+     "ordersHurt": 5
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 3,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 21.1,
+   "expectedLate": 400.04,
+   "expectedLatePlacedOrders": 146.38,
+   "expectedLateValue": 84887.78,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.85,
+     "value": 2669.29,
+     "label": "close_call",
+     "helpShare": 0.71,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.98,
+     "value": 2029.23,
+     "label": "close_call",
+     "helpShare": 0.38,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 6.62,
+     "value": 1643.54,
+     "label": "close_call",
+     "helpShare": 0.51,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 48.11,
+     "value": 6584.54,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 41.45,
+     "value": 4477.58,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 5
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 4,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 21.2,
+   "expectedLate": 401.49,
+   "expectedLatePlacedOrders": 146.74,
+   "expectedLateValue": 85215.98,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 8.8,
+     "value": 2265.49,
+     "label": "close_call",
+     "helpShare": 0.41,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.78,
+     "value": 2741.6,
+     "label": "close_call",
+     "helpShare": 0.67,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.93,
+     "value": 1978.06,
+     "label": "close_call",
+     "helpShare": 0.52,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 48.89,
+     "value": 6795.88,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 41.51,
+     "value": 4458.38,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 5
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 20261211,
+    "iterations": 1000,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 91.7,
+   "expectedLate": 397.21,
+   "expectedLatePlacedOrders": 145.86,
+   "expectedLateValue": 84186.2,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 9.85,
+     "value": 2458.37,
+     "label": "close_call",
+     "helpShare": 0.67,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 8.15,
+     "value": 2114.35,
+     "label": "close_call",
+     "helpShare": 0.38,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.51,
+     "value": 1914.84,
+     "label": "close_call",
+     "helpShare": 0.5,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 46.36,
+     "value": 6251.07,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 40.01,
+     "value": 4254.59,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 5
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 1,
+    "iterations": 1000,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 94.7,
+   "expectedLate": 397.68,
+   "expectedLatePlacedOrders": 145.97,
+   "expectedLateValue": 84282.33,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.3,
+     "value": 2565.16,
+     "label": "close_call",
+     "helpShare": 0.69,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 6.69,
+     "value": 1683.17,
+     "label": "close_call",
+     "helpShare": 0.55,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-14",
+     "gain": 8.11,
+     "value": 2040.52,
+     "label": "close_call",
+     "helpShare": 0.53,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 46.07,
+     "value": 6267.98,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 39.4,
+     "value": 4191.01,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 2,
+    "iterations": 1000,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 101.2,
+   "expectedLate": 397.94,
+   "expectedLatePlacedOrders": 145.94,
+   "expectedLateValue": 84360.15,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 8.06,
+     "value": 2089.85,
+     "label": "close_call",
+     "helpShare": 0.37,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.43,
+     "value": 2591.14,
+     "label": "close_call",
+     "helpShare": 0.71,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.02,
+     "value": 1762.6,
+     "label": "close_call",
+     "helpShare": 0.53,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined 7754ad7c",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 45.99,
+     "value": 6112.34,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 40.07,
+     "value": 4296.55,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 5
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 3,
+    "iterations": 1000,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 119.0,
+   "expectedLate": 396.33,
+   "expectedLatePlacedOrders": 145.55,
+   "expectedLateValue": 84000.74,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 7.99,
+     "value": 2055.1,
+     "label": "close_call",
+     "helpShare": 0.36,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.31,
+     "value": 2570.43,
+     "label": "close_call",
+     "helpShare": 0.69,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 1a2c5e98",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 7.33,
+     "value": 1845.48,
+     "label": "close_call",
+     "helpShare": 0.56,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 45.68,
+     "value": 6222.71,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 39.1,
+     "value": 4155.33,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 7
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 4,
+    "iterations": 1000,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 97.8,
+   "expectedLate": 397.98,
+   "expectedLatePlacedOrders": 146.07,
+   "expectedLateValue": 84357.42,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 7.49,
+     "value": 1923.89,
+     "label": "close_call",
+     "helpShare": 0.37,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 10.15,
+     "value": 2528.55,
+     "label": "close_call",
+     "helpShare": 0.68,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-14",
+     "gain": 8.07,
+     "value": 2032.43,
+     "label": "close_call",
+     "helpShare": 0.54,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 46.4,
+     "value": 6309.92,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-21",
+     "gain": 40.02,
+     "value": 4274.97,
+     "label": "trade_off",
+     "helpShare": 0.99,
+     "gapDays": [],
+     "ordersHurt": 6
+    }
+   ],
+   "set": "seeds and futures, planned demand"
+  },
+  {
+   "params": {
+    "demand": "firm",
+    "seed": 20261211,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 4.9,
+   "expectedLate": 85.74,
+   "expectedLatePlacedOrders": 85.74,
+   "expectedLateValue": 8590.29,
+   "actions": [
+    {
+     "action": "expedite d9882c88",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.6,
+     "value": 48.89,
+     "label": "none",
+     "helpShare": 0.07,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite b4983ee8",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.47,
+     "value": 36.64,
+     "label": "none",
+     "helpShare": 0.05,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite a91f55ee",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.41,
+     "value": 28.44,
+     "label": "none",
+     "helpShare": 0.05,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined a91f55ee",
+     "type": "combined",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.39,
+     "value": -257.87,
+     "label": "none",
+     "helpShare": 0.08,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.49,
+     "value": -268.12,
+     "label": "none",
+     "helpShare": 0.08,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "placed orders only"
+  },
+  {
+   "params": {
+    "demand": "firm",
+    "seed": 1,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 4.9,
+   "expectedLate": 85.42,
+   "expectedLatePlacedOrders": 85.42,
+   "expectedLateValue": 8557.59,
+   "actions": [
+    {
+     "action": "expedite 81b8b7b9",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.28,
+     "value": 16.2,
+     "label": "none",
+     "helpShare": 0.04,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite a4d7b9fc",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.28,
+     "value": 16.2,
+     "label": "none",
+     "helpShare": 0.04,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 5b2b1e26",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.21,
+     "value": 12.15,
+     "label": "none",
+     "helpShare": 0.03,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined 5b2b1e26",
+     "type": "combined",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.61,
+     "value": -278.07,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.64,
+     "value": -280.46,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "placed orders only"
+  },
+  {
+   "params": {
+    "demand": "firm",
+    "seed": 2,
+    "iterations": 100,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 4.8,
+   "expectedLate": 85.42,
+   "expectedLatePlacedOrders": 85.42,
+   "expectedLateValue": 8557.59,
+   "actions": [
+    {
+     "action": "expedite d9882c88",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.42,
+     "value": 24.29,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 81b8b7b9",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.21,
+     "value": 12.15,
+     "label": "none",
+     "helpShare": 0.03,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 313fe7b5",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.14,
+     "value": 8.1,
+     "label": "none",
+     "helpShare": 0.02,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined d9882c88",
+     "type": "combined",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.58,
+     "value": -275.67,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.64,
+     "value": -280.46,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "placed orders only"
+  },
+  {
+   "params": {
+    "demand": "firm",
+    "seed": 20261211,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 9.0,
+   "expectedLate": 85.61,
+   "expectedLatePlacedOrders": 85.61,
+   "expectedLateValue": 8575.96,
+   "actions": [
+    {
+     "action": "expedite d9882c88",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.44,
+     "value": 32.54,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite b4983ee8",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.45,
+     "value": 30.47,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite a91f55ee",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.38,
+     "value": 24.34,
+     "label": "none",
+     "helpShare": 0.05,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined a91f55ee",
+     "type": "combined",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.46,
+     "value": -265.54,
+     "label": "none",
+     "helpShare": 0.07,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.54,
+     "value": -272.67,
+     "label": "none",
+     "helpShare": 0.07,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "placed orders only"
+  },
+  {
+   "params": {
+    "demand": "firm",
+    "seed": 1,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 9.1,
+   "expectedLate": 85.66,
+   "expectedLatePlacedOrders": 85.66,
+   "expectedLateValue": 8573.84,
+   "actions": [
+    {
+     "action": "expedite a4d7b9fc",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.45,
+     "value": 28.39,
+     "label": "none",
+     "helpShare": 0.06,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 81b8b7b9",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.31,
+     "value": 20.3,
+     "label": "none",
+     "helpShare": 0.04,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 5b2b1e26",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.14,
+     "value": 8.1,
+     "label": "none",
+     "helpShare": 0.02,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined 5b2b1e26",
+     "type": "combined",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.43,
+     "value": -268.14,
+     "label": "none",
+     "helpShare": 0.09,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.46,
+     "value": -269.74,
+     "label": "none",
+     "helpShare": 0.09,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "placed orders only"
+  },
+  {
+   "params": {
+    "demand": "firm",
+    "seed": 2,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 11.1,
+   "expectedLate": 85.38,
+   "expectedLatePlacedOrders": 85.38,
+   "expectedLateValue": 8557.64,
+   "actions": [
+    {
+     "action": "expedite d9882c88",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.38,
+     "value": 24.34,
+     "label": "none",
+     "helpShare": 0.05,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 81b8b7b9",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.28,
+     "value": 18.27,
+     "label": "none",
+     "helpShare": 0.04,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 313fe7b5",
+     "type": "expedite",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": 0.1,
+     "value": 6.07,
+     "label": "none",
+     "helpShare": 0.01,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined d9882c88",
+     "type": "combined",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.62,
+     "value": -275.62,
+     "label": "none",
+     "helpShare": 0.05,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "no_longer_helps",
+     "helpsFrom": null,
+     "decideBy": null,
+     "gain": -0.69,
+     "value": -282.74,
+     "label": "none",
+     "helpShare": 0.05,
+     "gapDays": [],
+     "ordersHurt": 4
+    }
+   ],
+   "set": "placed orders only"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 20261211,
+    "iterations": 200,
+    "forecastShare": 0.5,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 14.7,
+   "expectedLate": 117.42,
+   "expectedLatePlacedOrders": 95.17,
+   "expectedLateValue": 15613.3,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-12",
+     "gain": 2.91,
+     "value": 612.74,
+     "label": "close_call",
+     "helpShare": 0.24,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 2.73,
+     "value": 575.15,
+     "label": "close_call",
+     "helpShare": 0.29,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 2.08,
+     "value": 445.17,
+     "label": "close_call",
+     "helpShare": 0.18,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-23",
+     "gain": 4.57,
+     "value": 259.12,
+     "label": "trade_off",
+     "helpShare": 0.93,
+     "gapDays": [],
+     "ordersHurt": 7
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-23",
+     "gain": 2.45,
+     "value": -330.63,
+     "label": "trade_off",
+     "helpShare": 0.84,
+     "gapDays": [],
+     "ordersHurt": 8
+    }
+   ],
+   "set": "share of planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 20261211,
+    "iterations": 200,
+    "forecastShare": 0.75,
+    "inboundShelfLifeDays": 60
+   },
+   "seconds": 18.3,
+   "expectedLate": 280.75,
+   "expectedLatePlacedOrders": 133.78,
+   "expectedLateValue": 53080.54,
+   "actions": [
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 8.48,
+     "value": 2082.29,
+     "label": "close_call",
+     "helpShare": 0.35,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-15",
+     "gain": 12.87,
+     "value": 3041.19,
+     "label": "close_call",
+     "helpShare": 0.7,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-16",
+     "gain": 13.71,
+     "value": 3213.23,
+     "label": "close_call",
+     "helpShare": 0.72,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined 460f6db3",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 32.41,
+     "value": 4434.83,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 7
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 24.5,
+     "value": 2003.08,
+     "label": "trade_off",
+     "helpShare": 0.97,
+     "gapDays": [],
+     "ordersHurt": 11
+    }
+   ],
+   "set": "share of planned demand"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 20261211,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 30
+   },
+   "seconds": 22.1,
+   "expectedLate": 396.93,
+   "expectedLatePlacedOrders": 145.78,
+   "expectedLateValue": 84138.61,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 9.79,
+     "value": 2439.48,
+     "label": "close_call",
+     "helpShare": 0.69,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 8.09,
+     "value": 2102.57,
+     "label": "close_call",
+     "helpShare": 0.36,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-14",
+     "gain": 6.96,
+     "value": 1761.87,
+     "label": "close_call",
+     "helpShare": 0.51,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 46.52,
+     "value": 6262.92,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 40.3,
+     "value": 4296.39,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 7
+    }
+   ],
+   "set": "shelf life of inbound lots, days"
+  },
+  {
+   "params": {
+    "demand": "plan",
+    "seed": 20261211,
+    "iterations": 200,
+    "forecastShare": 1.0,
+    "inboundShelfLifeDays": 90
+   },
+   "seconds": 21.7,
+   "expectedLate": 396.79,
+   "expectedLatePlacedOrders": 145.76,
+   "expectedLateValue": 84106.1,
+   "actions": [
+    {
+     "action": "expedite deb80f67",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 9.79,
+     "value": 2439.48,
+     "label": "close_call",
+     "helpShare": 0.69,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 7754ad7c",
+     "type": "expedite",
+     "group": "decide_today",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-13",
+     "gain": 8.09,
+     "value": 2102.57,
+     "label": "close_call",
+     "helpShare": 0.36,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "expedite 460f6db3",
+     "type": "expedite",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-14",
+     "gain": 6.96,
+     "value": 1761.87,
+     "label": "close_call",
+     "helpShare": 0.51,
+     "gapDays": [],
+     "ordersHurt": 0
+    },
+    {
+     "action": "combined deb80f67",
+     "type": "combined",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 46.52,
+     "value": 6263.8,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 4
+    },
+    {
+     "action": "reallocate smallest_first",
+     "type": "reallocate",
+     "group": "can_wait",
+     "helpsFrom": "2026-12-11",
+     "decideBy": "2026-12-22",
+     "gain": 40.3,
+     "value": 4297.26,
+     "label": "trade_off",
+     "helpShare": 1.0,
+     "gapDays": [],
+     "ordersHurt": 7
+    }
+   ],
+   "set": "shelf life of inbound lots, days"
+  }
+ ]
+}
