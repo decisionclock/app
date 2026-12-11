@@ -70,6 +70,8 @@
   .what { padding: 14px 16px 14px 20px; }
   .what strong { display: block; font: 600 17px/1.25 var(--display); }
   .what span { color: var(--soft); font-size: 13px; }
+  .what .call { display: inline-block; margin-top: 5px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 10px; font-size: 11px; letter-spacing: .03em; text-transform: uppercase; color: var(--soft); }
+  .what .call.close_call, .what .call.trade_off { color: var(--ink); }
   .track { position: relative; }
   .track .days { position: absolute; inset: 0; }
   .track .days > span { padding: 0; }
@@ -306,7 +308,7 @@ function renderClock() {
     }
     const gain = d.expectedLateAvoidedIfDecidedToday;
     return `<button class="clock-row" data-open="${i}" aria-current="${state.selected === d}">
-      <span class="what"><strong>${esc(actionTitle(d))}</strong><span>${esc(actionNote(d))}</span></span>
+      <span class="what"><strong>${esc(actionTitle(d))}</strong><span>${esc(actionNote(d))}</span>${callLabel(d)}</span>
       <span class="track"><span class="days" style="--n:${n}">${cells(false)}</span>${track}</span>
       <span class="gain ${gain >= p.threshold ? "" : "none"}">${gainCell(d, gain)}</span>
     </button>`;
@@ -471,6 +473,30 @@ function moneyLine(d, p) {
     money(v) + (v >= 0 ? " less" : " more") + "." +
     (p.snapshot.planOrders ? " Of that difference " + money(placed) + (placed * v >= 0 ? "" : (placed >= 0 ? " less" : " more")) + " is in orders customers have placed; the rest is planned demand, valued at the kit's price." : "");
 }
+// How clear a call the decision is. The label is counted from the simulations (in what share
+// of them the action helps, whether it makes other orders later); no model writes it.
+const CALLS = {clear: "Clear call", close_call: "Close call", trade_off: "Trade-off"};
+function callLabel(d) {
+  const c = d.difficulty;
+  if (!c || !CALLS[c.label] || decided(d)) return "";
+  return `<br><span class="call ${c.label}" title="${esc(callLine(d))}">${CALLS[c.label]}</span>`;
+}
+function callLine(d) {
+  const c = d.difficulty, share = pct(c.helpShare) + " of the simulations";
+  return c.label === "trade_off" ? "This is a trade-off: it helps some orders at the cost of others. It leaves fewer orders late in " + share + (c.hurtShare ? " and more in " + pct(c.hurtShare) : "") + "."
+    : c.label === "close_call" ? "This is a close call: it leaves fewer orders late in only " + share + (c.hurtShare ? ", and more in " + pct(c.hurtShare) : "") + "; in the rest it changes nothing."
+    : "This is a clear call: it leaves fewer orders late in " + share + ".";
+}
+// What a person should look at before deciding, from the same reasons.
+function callChecks(d) {
+  const c = d.difficulty, checks = [];
+  if (c.reasons.includes("cost_unknown")) checks.push("what the supplier charges for the faster delivery" + (c.breakEvenCost > 0 ? ": the orders it keeps on time are worth " + money(c.breakEvenCost) + ", and a late order is not a lost one, so the charge should be well below that" : ""));
+  if (c.reasons.includes("trade_off")) checks.push("the orders it makes later, listed on this page, and whether any of those customers matters more than the ones it helps");
+  if (c.reasons.includes("close_call")) checks.push("whether the supplier is likely to be late this time: the gain depends on it");
+  if (c.reasons.includes("time_pressure")) checks.push("that the request can go out today: tomorrow it no longer saves a whole order");
+  if (c.reasons.includes("opens_later")) checks.push("the plan again on the day it starts to help");
+  return checks;
+}
 // The decision in plain language. Every figure comes from the plan; nothing is generated.
 function explain(d, p) {
   const b = p.baseline, s = d.shipment, h = s && s.supplierHistory, lines = [];
@@ -493,6 +519,10 @@ function explain(d, p) {
   if (gapDaysText(d) && !opensLater(d, p)) lines.push("The window is not unbroken: decided on " + gapDaysText(d) + " it does not save a whole order, although it does on a later day.");
   lines.push((d.ordersHelpedTotal ? d.ordersHelpedTotal + " orders become noticeably less likely to be late" : "No single order changes noticeably") +
     (d.ordersHurtTotal ? ", and " + d.ordersHurtTotal + " become more likely to be late; both lists are on this page." : "; no order is made noticeably later."));
+  if (d.difficulty && CALLS[d.difficulty.label]) {
+    const checks = callChecks(d);
+    lines.push(callLine(d) + (checks.length ? " Before deciding, check " + checks.join("; ") + "." : ""));
+  }
   lines.push("These are averages over " + b.iterations + " simulations of the next two weeks, each with supplier delays drawn from past deliveries. They show what is likely, not what is certain." +
     (p.snapshot.planOrders ? " Most of the orders counted are planned demand that customers have not placed yet." : ""));
   return lines;
