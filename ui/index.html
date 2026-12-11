@@ -444,7 +444,8 @@ function renderInEffect() {
 function newsDay(option) { const promised = option.dataset.committed, asOf = state.plan.asOf; return promised < asOf ? asOf : promised; }
 function renderNews() {
   const p = state.plan, select = $("news-shipment"), kept = select.value;
-  select.innerHTML = (p.openShipments || []).map(s => `<option value="${esc(s.shipmentId)}" data-committed="${esc(s.committed)}">${esc(s.supplierName)}, ${esc(s.shipmentId)}, promised ${esc(day(s.committed))}</option>`).join("");
+  const open = (p.openShipments || []).slice().sort((a, b) => a.committed < b.committed ? -1 : a.committed > b.committed ? 1 : 0);
+  select.innerHTML = named(open, s => s.supplierName || s.supplier, s => s.shipmentId, s => "promised " + day(s.committed) + " · shipment " + shortId(s.shipmentId), s => ` data-committed="${esc(s.committed)}"`);
   if (kept && [...select.options].some(o => o.value === kept)) select.value = kept;
   $("news").hidden = !select.options.length; $("news-none").hidden = !$("news").hidden;
   $("news-day").min = p.asOf;
@@ -504,11 +505,19 @@ function draftBox(holder, kind, target) {
     event.target.disabled = false;
   };
 }
+// Options of a list, each starting with the name a person knows it by (a customer, a supplier), in that order.
+function named(rows, name, value, rest, data) {
+  return rows.slice().sort((a, b) => name(a).localeCompare(name(b))).map(r => `<option value="${esc(value(r))}"${data ? data(r) : ""}>${esc(name(r) + " · " + rest(r))}</option>`).join("");
+}
 // The placed orders no evaluated action helps: their customers can be told now.
 function renderNotice() {
-  const orders = (state.plan.notHelpedByAnyAction || []).filter(o => !o.planned).slice(0, 50);
+  // Named the way a person knows an order: whose it is, when it was due and what is in it.
+  // The id is kept short at the end; the full one goes to the server.
+  const all = (state.plan.notHelpedByAnyAction || []).filter(o => !o.planned).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0), orders = all.slice(0, 50);
   if (!orders.length) { $("notice").innerHTML = ""; return; }
-  $("notice").innerHTML = `<div class="draft"><select id="notice-order" aria-label="Order">${orders.map(o => `<option value="${esc(o.orderId)}">${esc(o.customer || "Customer")}, order ${esc(o.orderId)}, due ${esc(day(o.due))}</option>`).join("")}</select></div><div id="notice-draft"></div>`;
+  const label = o => "due " + day(o.due) + " · " + ((o.kits || []).map(k => k.quantity + " × " + k.product).join(", ") || "order") + " · " + shortId(o.orderId);
+  $("notice").innerHTML = `<div class="draft"><select id="notice-order" aria-label="Order">${named(orders, o => o.customer || "Customer", o => o.orderId, label)}</select>` +
+    (all.length > orders.length ? `<p class="note" style="margin:6px 0 0">The ${orders.length} that were due first, of ${all.length} placed orders.</p>` : "") + `</div><div id="notice-draft"></div>`;
   draftBox("notice-draft", "customer_delay", () => $("notice-order").value);
   $("notice-order").onchange = () => { const out = $("notice-draft").querySelector(".draft-out"); if (out) out.remove(); };
 }

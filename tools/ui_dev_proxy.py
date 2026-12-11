@@ -30,7 +30,11 @@ class Handler(BaseHTTPRequestHandler):
             with open(PAGE, "rb") as f:
                 return self.answer(200, "text/html; charset=utf-8", f.read())
         if not self.path.startswith(PREFIX):
-            return self.answer(404, "text/plain", b"Only /decisionclock/api/ is served here.")
+            # Links that leave the application (the SCO dashboard) open on the stack itself, which asks for its own login.
+            self.send_response(302)
+            self.send_header("Location", TARGET + self.path)
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         length = int(self.headers.get("Content-Length") or 0)
         request = urllib.request.Request(TARGET + self.path, method=self.command, data=self.rfile.read(length) if length else None,
                                          headers={"Authorization": "Basic " + TOKEN, "Content-Type": "application/json"})
