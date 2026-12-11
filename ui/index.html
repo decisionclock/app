@@ -419,6 +419,17 @@ function suggestions(d) {
   return [yes(expedite + "; smallest waiting orders go first"), no("No change")];
 }
 
+// A list in words: "a", "a or b", "a, b or c".
+const listed = (items, word) => items.length < 3 ? items.join(" " + word + " ") : items.slice(0, -1).join(", ") + " " + word + " " + items[items.length - 1];
+// What the planner tried, in words. The verdict speaks for these actions and for no others:
+// they are a shortlist held to a minimum gain, not every action a person could take.
+function evaluatedText(p) {
+  const suppliers = [...new Set(p.decisions.filter(d => d.type === "expedite").map(d => supplierName(d.shipment)))], parts = [];
+  if (suppliers.length) parts.push("an earlier delivery from " + listed(suppliers, "or"));
+  if (p.decisions.some(d => d.type === "reallocate")) parts.push("serving the smallest waiting orders first");
+  if (p.decisions.some(d => d.type === "combined")) parts.push("both together");
+  return parts.length ? "Evaluated: " + listed(parts, "and") + ". Other actions were not evaluated." : "";
+}
 // The first screen answers one question: what should I do today? It names the most
 // urgent action, what it is worth and its last day; everything else is further down.
 function renderHeadline() {
@@ -431,8 +442,11 @@ function renderHeadline() {
     : soon.length ? "Nothing to decide today. " + actionTitle(soon[0]) + " " + reaches() + " only if decided from " + day(soon[0].helpsFrom) + " to " + day(soon[0].decideBy) + "."
     : done ? "Today's decisions are recorded."
     : open ? "Nothing to decide today. " + (open === 1 ? "One window is" : open + " windows are") + " still open."
-    : "Nothing you can decide today would save an order.";
-  if (!top) { $("topline").textContent = ""; return; }
+    : p.decisions.length === 1 ? "The one action evaluated " + below() + "."
+    : p.decisions.length ? "None of the " + p.decisions.length + " actions evaluated " + reaches() + "."
+    : "No candidate action was found to evaluate.";
+  // With no action to name, the line under the verdict says what the verdict covers.
+  if (!top) { $("topline").textContent = done && !soon.length ? "" : evaluatedText(p); return; }
   const v = top.lateValueAvoidedIfDecidedToday, gain = top.expectedLateAvoidedIfDecidedToday, count = "about " + Math.round(gain) + " fewer late orders";
   $("topline").textContent = (v > 0.5 ? "It keeps about " + money(roughly(v)) + " of orders on time (" + count + ")." : "It means " + count + ".") +
     " Decided after " + day(top.decideBy) + " it " + below() + ".";
@@ -567,7 +581,12 @@ function renderBrief() {
   renderClock();
   // Only a placed order has a customer to tell; planned demand is counted apart.
   const lost = p.notHelpedByAnyAction, placedLost = lost.filter(o => !o.planned), past = placedLost.filter(o => o.alreadyPastDue).length, plannedLost = lost.length - placedLost.length;
-  $("nothelped").textContent = (placedLost.length ? placedLost.length + (placedLost.length === 1 ? " placed order is" : " placed orders are") + " likely to be late whatever is chosen here (" + past + " of them already past due). Their customers can be told now." : lost.length ? "No placed order is likely to be late whatever is chosen here." : "") +
+  const tried = p.decisions.length, single = placedLost.length === 1;
+  $("nothelped").textContent = (placedLost.length ? placedLost.length + (single ? " placed order is" : " placed orders are") + " more likely than not to ship late in the simulations, and " +
+      (tried ? "none of the " + tried + " evaluated actions makes " + (single ? "it" : "them") + " noticeably less likely to" : "no action was evaluated for " + (single ? "it" : "them")) +
+      (past ? " (" + (past === placedLost.length ? (single ? "it is" : "all are") : past + (past === 1 ? " is" : " are")) + " already past " + (past === 1 ? "its" : "their") + " ship date)" : "") +
+      ". " + (single ? "Its customer" : "Their customers") + " can be warned now; this is a forecast, not a certainty."
+    : lost.length ? "Every placed order is either likely to ship on time or helped by an evaluated action." : "") +
     (plannedLost ? " Another " + plannedLost + (plannedLost === 1 ? " is" : " are") + " planned demand that no customer has placed yet." : "");
   $("runinfo").textContent = "Simulation " + p.id + ": " + b.iterations + " possible futures in " + p.seconds + " s";
   $("assumptions").innerHTML = p.assumptions.concat(p.warnings).map(a => "<li>" + esc(a) + "</li>").join("") +
@@ -807,7 +826,7 @@ const TOUR = [
   {at: "#clock", title: "The decision calendar", text: () => "Each row is one action you could take. Its bar ends on the last day the action still " + reaches() + ". Red closes within two days, blue can wait. Click a row to see why, which orders it helps, and to record what you decided."},
   {at: ".controls .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled as such."},
   {at: "#rerun", title: "Simulate again", text: "Replays the warehouse in 200 possible futures with the supplier delays seen in the past. It takes about 20 seconds."},
-  {at: "nav", title: "The other pages", text: "What if: try news from a supplier before deciding. Customers: orders that will be late whatever is chosen, with a draft notice. Warehouse: the SCO figures and humidity by storage zone. Next lot: which lot of an item ships next."},
+  {at: "nav", title: "The other pages", text: "What if: try news from a supplier before deciding. Customers: placed orders likely to ship late that none of the evaluated actions helps, with a draft notice. Warehouse: the SCO figures and humidity by storage zone. Next lot: which lot of an item ships next."},
 ];
 const TOUR_KEY = "decisionclock.tour.hidden";
 function tourSeen() { try { return localStorage.getItem(TOUR_KEY) === "1"; } catch (e) { return false; } }

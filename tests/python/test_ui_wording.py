@@ -122,5 +122,49 @@ class BelowTheThresholdIsNotZero(unittest.TestCase):
             self.assertNotIn(phrase, source, phrase)
 
 
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class TheVerdictSpeaksForTheEvaluatedActionsOnly(unittest.TestCase):
+    """The planner tries a shortlist with a minimum gain; it proves nothing about other actions."""
+
+    def test_an_empty_calendar_names_what_was_evaluated_and_the_threshold(self):
+        said = page(plan(SHUT))["texts"]
+        self.assertEqual(said["headline"], "None of the 4 actions evaluated avoids at least one late order on average.")
+        for name in ("Prairie Crunch Snacks", "Harbor Mills", "smallest waiting orders first", "both together"):
+            self.assertIn(name, said["topline"], name)
+        self.assertIn("not evaluated", said["topline"])
+        self.assertIn("at least 0.5 late orders", page(plan(SHUT, threshold=0.5))["texts"]["headline"])
+
+    def test_one_or_no_evaluated_action(self):
+        self.assertEqual(page(plan(SHUT[2:3]))["texts"]["headline"], "The one action evaluated avoids less than one late order on average.")
+        said = page(plan([]))["texts"]
+        self.assertEqual(said["headline"], "No candidate action was found to evaluate.")
+        self.assertNotIn("topline", said)
+
+    def test_open_windows_are_not_a_claim_about_every_action(self):
+        said = page(plan([decision(group="can_wait", decide_by="2026-12-18")] + SHUT[2:3]))["texts"]
+        self.assertIn("Nothing to decide today", said["headline"])
+        self.assertIn("Evaluated:", said["topline"])
+
+    def test_the_customers_page_does_not_call_lateness_inevitable(self):
+        result = page(plan([EXPEDITE_TODAY] + SHUT), tour=True)
+        said = result["texts"]["nothelped"]
+        self.assertIn("1 placed order is more likely than not to ship late", said)
+        self.assertIn("none of the 5 evaluated actions", said)
+        self.assertIn("already past its ship date", said)
+        text = everything(result)
+        for phrase in ("whatever is chosen", "will be late", "would save an order", "Nothing you can decide"):
+            self.assertNotIn(phrase, text, phrase)
+        with open(PAGE, encoding="utf-8") as f:
+            source = f.read()
+        for phrase in ("whatever is chosen", "will be late", "Nothing you can decide"):
+            self.assertNotIn(phrase, source, phrase)
+
+    def test_with_no_placed_order_beyond_the_actions_the_page_says_so_without_a_promise(self):
+        only_planned = plan([EXPEDITE_TODAY])
+        only_planned["notHelpedByAnyAction"] = only_planned["notHelpedByAnyAction"][1:]
+        said = page(only_planned)["texts"]["nothelped"]
+        self.assertIn("likely to ship on time or helped by an evaluated action", said)
+
+
 if __name__ == "__main__":
     unittest.main()
