@@ -558,8 +558,10 @@ function renderBrief() {
   $("counts").textContent = "About " + Math.round(latePlaced) + " of " + placed + " placed orders due by " + day(p.horizon) + " are expected to ship late; " + pastPlaced + " of them were already past their ship date on the snapshot day." +
     (p.snapshot.demand === "plan" ? " Of " + p.snapshot.planOrders + " planned orders that customers have not placed yet, about " + Math.round(b.expectedLate - latePlaced) + " would be late too." : "");
   renderClock();
-  const lost = p.notHelpedByAnyAction, past = lost.filter(o => o.alreadyPastDue).length;
-  $("nothelped").textContent = lost.length ? lost.length + " orders are likely to be late whatever is chosen here (" + past + " of them already past due). Their customers can be told now." : "";
+  // Only a placed order has a customer to tell; planned demand is counted apart.
+  const lost = p.notHelpedByAnyAction, placedLost = lost.filter(o => !o.planned), past = placedLost.filter(o => o.alreadyPastDue).length, plannedLost = lost.length - placedLost.length;
+  $("nothelped").textContent = (placedLost.length ? placedLost.length + (placedLost.length === 1 ? " placed order is" : " placed orders are") + " likely to be late whatever is chosen here (" + past + " of them already past due). Their customers can be told now." : lost.length ? "No placed order is likely to be late whatever is chosen here." : "") +
+    (plannedLost ? " Another " + plannedLost + (plannedLost === 1 ? " is" : " are") + " planned demand that no customer has placed yet." : "");
   $("runinfo").textContent = "Simulation " + p.id + ": " + b.iterations + " possible futures in " + p.seconds + " s";
   $("assumptions").innerHTML = p.assumptions.concat(p.warnings).map(a => "<li>" + esc(a) + "</li>").join("") +
     `<li>An action counts only if it avoids at least ${esc(p.threshold)} late order on average across the simulated futures. In 9 of 10 futures no more than ${b.p90Late} orders are late; the worst had ${b.maxLate}.</li>
