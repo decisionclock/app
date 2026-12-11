@@ -26,7 +26,7 @@ Requirements:
 - Network access to `containers.intersystems.com`, Docker Hub and GitHub on the first run.
 - No `sudo` and no manual steps in the SCO user interface.
 
-Tested on macOS (Apple Silicon). Not yet tested on Linux or Windows.
+Tested on macOS (Apple Silicon) and, in CI, on Linux amd64: the quick start below from an empty volume, bootstrap run twice, then `make check`. On Windows, CI checks only the checkout (line endings), the shell scripts, the compose file and the Python unit tests; the stack itself has not been run on Windows.
 
 ```bash
 git clone <this repository> decision-clock && cd decision-clock
@@ -174,21 +174,21 @@ The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own r
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `tests/python` | 143 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
-| `tests/objectscript` | 49 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
-| `tests/smoke` | 65 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
+| `tests/python` | 173 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/objectscript` | 52 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
+| `tests/smoke` | 72 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
 
 ### Test report
 
-Last full run: 9 December 2026, Apple Silicon laptop, Docker Desktop, from an empty volume (`make reset && make up && make bootstrap && make bootstrap && make check`). Bootstrap is run twice on purpose, to prove a repeat does not break or duplicate anything.
+Last full run: 11 December 2026, from an empty volume (`make up && make bootstrap && make bootstrap && make check`) on Linux amd64 in CI; the same suites pass on an Apple Silicon laptop with Docker Desktop. Bootstrap is run twice on purpose, to prove a repeat does not break or duplicate anything.
 
 | Suite | Result |
 |---|---|
-| `tests/python` | 143 of 143 passed |
-| `tests/objectscript` | 49 of 49 passed |
-| `tests/smoke` | 65 of 65 passed |
+| `tests/python` | 173 of 173 passed |
+| `tests/objectscript` | 52 of 52 passed |
+| `tests/smoke` | 72 of 72 passed |
 
-Measured in the container: a decision plan with 200 simulated futures takes about 3 seconds on placed orders and about 18 seconds with plan demand. Not tested: Linux x86-64 and Windows hosts; the image and the stack have only been run on ARM64 macOS.
+Measured in the container: a decision plan with 200 simulated futures takes about 3 seconds on placed orders and about 18 seconds with plan demand. The timings are from an Apple Silicon laptop. Not tested: running the stack on a Windows host.
 
 ## Install as an IPM package
 
