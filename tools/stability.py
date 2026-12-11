@@ -45,7 +45,7 @@ def delay_model():
 
 def run(model, demand, seed, iterations, forecast_share=1.0, shelf_life=60):
     started = time.time()
-    policy = None if shelf_life == 60 else {"inboundShelfLifeDays": shelf_life}
+    policy = {"minShelfLifeDays": 21, "earlyShipDays": 1, "inboundShelfLifeDays": shelf_life}
     twin = Twin(csv_snapshot.build(DATA, demand=demand, forecast_share=forecast_share, policy=policy))
     plan = decisions.plan(twin, model, iterations=iterations, seed=seed)
     return {
