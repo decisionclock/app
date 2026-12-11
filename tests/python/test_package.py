@@ -27,7 +27,7 @@ def covered(resources, name):
 class ModuleDescriptor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(os.path.join(ROOT, "module.xml")) as f:
+        with open(os.path.join(ROOT, "module.xml"), encoding="utf-8") as f:
             cls.xml = f.read()
         cls.resources = re.findall(r'<Resource Name="([^"]+)"', cls.xml)
 

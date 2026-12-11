@@ -97,7 +97,7 @@ def write(directory, seed=SEED):
                 "itemId": "component id from the contest data", "zoneId": "zone the item is kept in (invented)", "source": "always synthetic_assignment"}},
         },
     }
-    with open(os.path.join(directory, "dataset.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(directory, "dataset.json"), "w", newline="\n", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
         f.write("\n")
     return zones, readings, item_zones
