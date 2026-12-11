@@ -1,0 +1,237 @@
+"""Decision plan through the REST API, checked against a run from the CSV files.
+
+Two kinds of check: the REST route and the CSV route must agree (same planner, different
+data path), and the planner's windows on the contest data must equal a full search over
+every decision day that calls the simulator directly (tests/python/test_clock_bruteforce.py).
+"""
+import csv
+import os
+import sys
+import unittest
+from collections import defaultdict
+from datetime import date
+from urllib.parse import quote
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..")
+sys.path[:0] = [HERE, os.path.join(ROOT, "python"), os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests", "python")]
+import csv_snapshot  # noqa: E402
+from decisionclock import decisions, montecarlo  # noqa: E402
+from decisionclock.twin import Twin  # noqa: E402
+from test_sco_api import api  # noqa: E402
+from test_clock_bruteforce import last_helpful_day  # noqa: E402
+
+DATA = os.path.join(ROOT, "data", "contest")
+AS_OF = "2026-12-11"
+
+
+def contest(demand):
+    """The twin and the delay model built from the contest CSV files."""
+    history = defaultdict(list)
+    with open(os.path.join(DATA, "supplyShipments.csv"), newline="", encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            if r["DeliveryDate"] and r["DeliveryDate"][:10] < AS_OF:
+                history[r["SupplierId"]].append((date.fromisoformat(r["DeliveryDate"][:10]) - date.fromisoformat(r["CommittedDeliveryDate"][:10])).days)
+    return Twin(csv_snapshot.build(DATA, demand=demand)), montecarlo.DelayModel(history)
+
+
+def expected(demand, iterations, seed):
+    twin, model = contest(demand)
+    return decisions.plan(twin, model, iterations=iterations, seed=seed)
+
+
+class Simulations(unittest.TestCase):
+    def test_firm_demand_matches_the_csv_route(self):
+        status, body = api("simulations", "POST", {"iterations": 50, "seed": 7, "pin": False})
+        self.assertEqual(status, 201)
+        want = expected("firm", 50, 7)
+        self.assertEqual(body["baseline"], want["baseline"])
+        self.assertEqual([(d["type"], d["group"], d["decideBy"], d["expectedLateAvoidedIfDecidedToday"]) for d in body["decisions"]],
+                         [(d["type"], d["group"], d["decideBy"], d["expectedLateAvoidedIfDecidedToday"]) for d in want["decisions"]])
+        self.assertEqual(body["snapshot"]["placedOrders"], 504)
+        self.assertEqual(body["snapshot"]["planOrders"], 0)
+        self.assertEqual(body["asOf"], AS_OF)
+
+    def test_plan_demand_matches_the_csv_route(self):
+        status, body = api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": "plan", "pin": False})
+        self.assertEqual(status, 201)
+        want = expected("plan", 20, 7)
+        self.assertEqual(body["baseline"], want["baseline"])
+        self.assertEqual([(d["type"], d["decideBy"]) for d in body["decisions"]], [(d["type"], d["decideBy"]) for d in want["decisions"]])
+        self.assertGreater(body["snapshot"]["planOrders"], 0)
+        self.assertIn("planned demand", body["assumptions"][0])
+
+    def test_money_on_the_contest_data_equals_a_sum_over_the_csv_prices(self):
+        # Independent of the planner: order values straight from the CSV files, late orders
+        # straight from the simulator.
+        with open(os.path.join(DATA, "salesOrders.csv"), newline="", encoding="utf-8-sig") as f:
+            value = {r["ID"]: float(r["OrderValue"]) for r in csv.DictReader(f)}
+        with open(os.path.join(DATA, "salesOrderLines.csv"), newline="", encoding="utf-8-sig") as f:
+            price = {r["ProductId"]: float(r["Value"]) / float(r["Quantity"]) for r in csv.DictReader(f)}
+        twin, model = contest("plan")
+        kits = {o["id"]: o["units"] for o in twin.orders}
+
+        def worth(order_id):
+            return price[order_id.split("|")[1]] * kits[order_id] if order_id.startswith("PLAN|") else value[order_id]
+
+        def late_value(action=None):
+            sets = montecarlo.evaluate(twin, montecarlo.scenarios(twin, model, 40, 20261211), action)["lateOrders"]
+            return sum(worth(o) for late in sets for o in late) / len(sets)
+
+        status, body = api("simulations", "POST", {"iterations": 40, "demand": "plan", "pin": False})
+        self.assertEqual(status, 201)
+        self.assertEqual(body["currency"], "USD")
+        self.assertAlmostEqual(body["baseline"]["expectedLateValue"], late_value(), places=1)
+        self.assertGreater(body["baseline"]["expectedLateValue"], body["baseline"]["expectedLateValuePlacedOrders"])
+        # Placed orders counted apart from planned demand, straight from the simulator.
+        sets = montecarlo.evaluate(twin, montecarlo.scenarios(twin, model, 40, 20261211))["lateOrders"]
+        self.assertAlmostEqual(body["baseline"]["expectedLatePlacedOrders"], sum(1 for late in sets for o in late if not o.startswith("PLAN|")) / len(sets), places=1)
+        self.assertEqual(body["baseline"]["placedOrdersInScope"], sum(1 for o in twin.orders if not o["id"].startswith("PLAN|") and o["due"] <= twin.horizon))
+        self.assertEqual(body["baseline"]["placedOrdersInScope"] + body["snapshot"]["planOrders"], body["baseline"]["ordersInScope"])
+        for d in body["decisions"]:
+            action = {"decideOn": twin.as_of}
+            if "shipment" in d:
+                action.update(expedite={d["shipment"]["shipmentId"]: d["shipment"]["expediteDays"]}, minLeadDays=d["shipment"]["minLeadDays"])
+            if "orderPolicy" in d:
+                action["orderPolicy"] = d["orderPolicy"]
+            self.assertAlmostEqual(d["expectedLateValueWithAction"], late_value(action), places=1, msg=d["type"])
+            self.assertAlmostEqual(d["lateValueAvoidedIfDecidedToday"], late_value() - late_value(action), places=1, msg=d["type"])
+
+    def test_stock_in_a_humid_zone_is_tied_to_its_first_pick(self):
+        # The zones come from the zone API, the first pick straight from the simulator.
+        _, zones = api("humidity/zones")
+        exposed = {(z["zoneId"], lot["itemId"]): [l["lotId"] for l in z["lotsToInspect"] if l["itemId"] == lot["itemId"]]
+                   for z in zones["zones"] for lot in z["lotsToInspect"]}
+        self.assertTrue(exposed)
+        status, body = api("simulations", "POST", {"iterations": 20, "demand": "plan", "pin": False})
+        self.assertEqual(status, 201)
+        twin, model = contest("plan")
+        runs = [twin.run(arrivals, detail=True)["picks"] for arrivals in montecarlo.scenarios(twin, model, 20, 20261211)]
+        rows = {(r["zoneId"], r["itemId"]): r for r in body["inspections"]}
+        for key, lots in exposed.items():
+            days = [pick["day"] for picks in runs for pick in picks if pick["lot"] in lots]
+            if not days:
+                self.assertNotIn(key, rows)
+                continue
+            self.assertEqual(rows[key]["firstPickDay"], min(days), key)
+            self.assertEqual(rows[key]["lots"], len(lots))
+            self.assertNotEqual(rows[key]["itemName"], "")
+        self.assertEqual(sorted(rows), sorted(k for k, lots in exposed.items() if any(p["lot"] in lots for picks in runs for p in picks)))
+
+    def test_windows_on_the_contest_data_equal_a_full_search_over_every_day(self):
+        for demand in ("plan", "firm"):
+            _, body = api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": demand, "pin": False})
+            twin, model = contest(demand)
+            scenario_list = montecarlo.scenarios(twin, model, 20, 7)
+            self.assertTrue(body["decisions"], demand)
+            for decision in body["decisions"]:
+                search = {"threshold": body["threshold"]}
+                if "shipment" in decision:
+                    search.update(shipment=decision["shipment"]["shipmentId"], days=decision["shipment"]["expediteDays"], lead=decision["shipment"]["minLeadDays"])
+                if "orderPolicy" in decision:
+                    search["policy"] = decision["orderPolicy"]
+                first, last = last_helpful_day(twin, scenario_list, **search)
+                self.assertEqual((decision["helpsFrom"], decision["decideBy"]), (first and date.fromordinal(first).isoformat(), last and date.fromordinal(last).isoformat()), (demand, decision["type"]))
+
+    def test_no_order_an_open_action_helps_is_listed_as_not_helped(self):
+        _, body = api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": "plan", "pin": False})
+        twin, model = contest("plan")
+        scenario_list = montecarlo.scenarios(twin, model, 20, 7)
+
+        def late_share(moved=None, policy="due_date", policy_from=None):
+            counts = defaultdict(int)
+            for arrivals in scenario_list:
+                arrivals = dict(arrivals, **{sid: move(arrivals[sid]) for sid, move in (moved or {}).items()})
+                for order_id in twin.run(arrivals, policy, policy_from)["lateOrders"]:
+                    counts[order_id] += 1
+            return {order_id: count / len(scenario_list) for order_id, count in counts.items()}
+
+        before = late_share()
+        helped = set()
+        for decision in body["decisions"]:
+            if decision["group"] == "no_longer_helps":
+                continue
+            self.assertEqual(decision["ordersShownForDecisionOn"], AS_OF)
+            moved = None
+            if "shipment" in decision:
+                days, lead = decision["shipment"]["expediteDays"], decision["shipment"]["minLeadDays"]
+                moved = {decision["shipment"]["shipmentId"]: lambda a: min(a, max(a - days, twin.as_of + lead))}
+            after = late_share(moved, decision.get("orderPolicy", "due_date"), twin.as_of if "orderPolicy" in decision else None)
+            gained = {o for o in before if before[o] - after.get(o, 0.0) >= 0.1 - 1e-9}
+            self.assertEqual(decision["ordersHelpedTotal"], len(gained), decision["type"])
+            self.assertGreater(decision["ordersHelpedTotal"], len(decision["ordersHelped"]) - 1)
+            helped |= gained
+        self.assertGreater(len(helped), 20)  # more than one action lists
+        listed = {o["orderId"] for o in body["notHelpedByAnyAction"]}
+        self.assertFalse(listed & helped)
+        self.assertEqual(listed, {o for o, share in before.items() if share >= 0.5} - helped)
+
+    def test_same_seed_same_result_and_hash(self):
+        _, one = api("simulations", "POST", {"iterations": 20, "seed": 3, "pin": False})
+        _, two = api("simulations", "POST", {"iterations": 20, "seed": 3, "pin": False})
+        self.assertNotEqual(one["id"], two["id"])
+        self.assertEqual(one["snapshot"]["hash"], two["snapshot"]["hash"])
+        self.assertEqual((one["baseline"], one["decisions"]), (two["baseline"], two["decisions"]))
+
+    def test_result_can_be_read_back(self):
+        _, created = api("simulations", "POST", {"iterations": 10, "pin": False})
+        status, body = api("results/%s" % created["id"])
+        self.assertEqual(status, 200)
+        self.assertEqual(body["baseline"], created["baseline"])
+        self.assertEqual(body["params"]["iterations"], 10)
+        self.assertEqual(api("results/999999")[0], 404)
+
+    def test_decisions_returns_the_latest_pinned_plan_and_ignores_trial_runs(self):
+        _, pinned = api("simulations", "POST", {})
+        _, trial = api("simulations", "POST", {"iterations": 10, "pin": False})
+        status, body = api("decisions")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["id"], pinned["id"])
+        self.assertNotIn("issues", trial)
+        self.assertEqual(api("decisions?demand=wishes")[0], 400)
+
+    def test_bad_input_is_rejected(self):
+        for body, code in (({"iterations": 5}, "invalid_iterations"), ({"horizon": "soon"}, "invalid_horizon"),
+                           ({"demand": "wishes"}, "invalid_demand"), ({"minLeadDays": -1}, "invalid_minleaddays"), ({"pin": "no"}, "invalid_pin")):
+            status, answer = api("simulations", "POST", body)
+            self.assertEqual((status, answer["error"]["code"]), (400, code), body)
+
+    def test_every_decide_today_row_has_a_native_issue(self):
+        _, body = api("decisions?demand=plan")
+        self.assertGreaterEqual(body["baseline"]["iterations"], 100)
+        for decision in body["decisions"]:
+            if decision["group"] == "decide_today":
+                self.assertIn(decision.get("issueStatus"), ("open", "closed"), decision["type"])
+
+
+class ResolveIssue(unittest.TestCase):
+    def test_unknown_issue_and_missing_note(self):
+        self.assertEqual(api("issues/%s/resolve" % quote("DC|expedite|NOPE", safe=""), "POST", {"note": "done"})[0], 404)
+        status, body = api("issues/%s/resolve" % quote("DC|expedite|NOPE", safe=""), "POST", {})
+        self.assertEqual((status, body["error"]["code"]), (400, "missing_note"))
+        status, body = api("issues/%s/resolve" % quote("DC|expedite|NOPE", safe=""), "POST", {"note": "done", "choice": "maybe"})
+        self.assertEqual((status, body["error"]["code"]), (400, "invalid_choice"))
+
+    def test_a_run_reports_decisions_in_effect(self):
+        status, body = api("decisions?demand=plan")
+        self.assertEqual(status, 200)
+        self.assertIsInstance(body["decisionsInEffect"], list)
+        self.assertIn("accepted", body["params"])
+
+
+class Ui(unittest.TestCase):
+    def test_reset_with_nothing_recorded_changes_nothing(self):
+        status, body = api("decisions/reset", "POST", {})
+        self.assertEqual((status, body), (200, {"reset": 0}))
+
+    def test_interface_page_is_served(self):
+        from test_sco_api import call
+        status, text = call("ui", root="/decisionclock/api")
+        self.assertEqual(status, 200)
+        self.assertIn("<title>Decision Clock</title>", text)
+        self.assertIn("Decide today", text)
+        self.assertIn("Don't show again", text)  # the first-run tour
+
+
+if __name__ == "__main__":
+    unittest.main()
