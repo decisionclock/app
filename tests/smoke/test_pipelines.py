@@ -24,6 +24,14 @@ class Pipelines(unittest.TestCase):
         runs = lambda body: next(p for p in body["pipelines"] if p["pipeline"] == "weather")["runs"]
         self.assertEqual(runs(after), runs(before) + 1)
 
+    def test_a_feed_that_has_just_been_polled_is_not_stale(self):
+        self.assertEqual(api("humidity/refresh", "POST", {})[0], 200)
+        weather = next(p for p in api("pipelines")[1]["pipelines"] if p["pipeline"] == "weather")
+        self.assertFalse(weather["stale"])
+        self.assertNotEqual(weather["state"], "stale")
+        self.assertLessEqual(weather["minutesSinceLastRun"], 1)
+        self.assertEqual(weather["expectedIntervalMinutes"], 60)
+
     def test_native_sco_kpis_and_data_api_expose_the_runs(self):
         for name in ("PipelineFailedRuns", "PipelineSuccessRate"):
             status, text = call("scbi/v1/kpi/values/%s?expandDimension=pipeline" % name)

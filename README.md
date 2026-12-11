@@ -111,7 +111,7 @@ Implements [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772), which as
 - Each run is a row of the custom SCO object `PipelineRun` (pipeline, time, Success or Failed, records written, error text), written by the pipeline itself whether it succeeds or fails.
 - The cube `DecisionClockPipelineRun` counts runs by pipeline, outcome and day. Two native SCO KPIs sit on it: `PipelineFailedRuns` and `PipelineSuccessRate`.
 - The warehouse dashboard has a widget "Integration pipeline runs: succeeded and failed".
-- `GET /pipelines` gives runs, failures, success rate, last success, last error and a state: healthy, failing (one or two failed runs in a row) or down (three or more). The interface turns its feed line into a warning when the feed is not healthy.
+- `GET /pipelines` gives runs, failures, success rate, last success, last error and a state: healthy, failing (one or two failed runs in a row), down (three or more) or stale (no run at all for more than two expected intervals, measured against the real clock, so a feed that is simply no longer polled does not stay "healthy"). The interface turns its feed line into a warning when the feed is not healthy.
 
 Any other pipeline can use the same log with one call: `do ##class(DecisionClock.Pipeline.Log).Record(name, succeeded, records, error)`.
 

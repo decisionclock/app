@@ -215,7 +215,7 @@ ClassMethod Pipelines() As %Status
 {
     try {
         set body = {"pipelines": (##class(DecisionClock.Pipeline.Log).Stats()), "kpis": ["PipelineFailedRuns", "PipelineSuccessRate"]}
-        set body.note = "A pipeline that stops delivering looks like a quiet day unless its failures are counted. State: healthy, failing (1 or 2 failed runs in a row) or down (3 or more)."
+        set body.note = "A pipeline that stops delivering looks like a quiet day unless its failures are counted. State: healthy, failing (1 or 2 failed runs in a row), down (3 or more) or stale (no run at all for more than two expected intervals, by the real clock)."
     } catch ex {
         return ..Fail(500, "internal_error", ex.DisplayString())
     }

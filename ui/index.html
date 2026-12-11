@@ -702,6 +702,8 @@ $("f-form").onsubmit = async event => {
     if (!w) return;
     $("feed").textContent = w.state === "healthy"
       ? "Weather feed is healthy: " + w.runs + " polls, " + w.failedRuns + " failed, last success " + w.lastSuccess + " UTC."
+      : w.state === "stale"
+      ? "Weather feed has gone quiet: no poll for " + w.minutesSinceLastRun + " minutes, and one is expected every " + w.expectedIntervalMinutes + ". Humidity figures may be out of date."
       : "Weather feed is " + w.state + ": the last " + w.consecutiveFailures + " polls failed (" + w.lastError + "). Humidity figures may be out of date.";
     $("feed").className = w.state === "healthy" ? "note" : "alert";
   }).catch(fail);

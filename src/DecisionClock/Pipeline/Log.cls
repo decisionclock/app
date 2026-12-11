@@ -7,6 +7,9 @@ Class DecisionClock.Pipeline.Log
 
 Parameter CUBE = "DecisionClockPipelineRun";
 
+/// Minutes allowed on top of two expected intervals before a pipeline counts as stale.
+Parameter STALEGRACE = 5;
+
 /// Records one finished run. Never throws: bookkeeping must not break the pipeline itself.
 ClassMethod Record(pipeline As %String, succeeded As %Boolean, records As %Integer = 0, error As %String = "")
 {
@@ -22,11 +25,18 @@ ClassMethod Record(pipeline As %String, succeeded As %Boolean, records As %Integ
 }
 
 /// Per pipeline: runs, failures, success rate, last success, last failure and its error,
-/// and how many runs have failed in a row.
-ClassMethod Stats() As %DynamicArray
+/// how many runs have failed in a row, and how long ago the last run was.
+///
+/// A pipeline with no run for more than two expected intervals (plus STALEGRACE minutes) is
+/// "stale", whatever its last runs were: a feed that is no longer polled records no failures,
+/// so its last state would otherwise stand for ever. This is measured against the real
+/// clock, not the snapshot date. now is a UTC time "YYYY-MM-DD HH:MM:SS"; the default is
+/// the current time, and tests pass a later one.
+ClassMethod Stats(now As %String = "") As %DynamicArray
 {
+    if now = "" set now = $zdatetime($ztimestamp, 3, 1)
     set result = []
-    set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT %EXACT(pipeline) AS pipeline, COUNT(*) AS runs, SUM(CASE WHEN outcome = 'Failed' THEN 1 ELSE 0 END) AS failed, MAX(CASE WHEN outcome = 'Success' THEN startedAt END) AS lastSuccess, MAX(CASE WHEN outcome = 'Failed' THEN startedAt END) AS lastFailure, SUM(records) AS records FROM SC_Data.PipelineRun GROUP BY %EXACT(pipeline) ORDER BY 1")
+    set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT %EXACT(pipeline) AS pipeline, COUNT(*) AS runs, SUM(CASE WHEN outcome = 'Failed' THEN 1 ELSE 0 END) AS failed, MAX(CASE WHEN outcome = 'Success' THEN startedAt END) AS lastSuccess, MAX(CASE WHEN outcome = 'Failed' THEN startedAt END) AS lastFailure, MAX(startedAt) AS lastRun, SUM(records) AS records FROM SC_Data.PipelineRun GROUP BY %EXACT(pipeline) ORDER BY 1")
     while rs.%Next() {
         set entry = {"pipeline": (rs.pipeline)}
         do entry.%Set("runs", +rs.runs, "number")
@@ -49,7 +59,14 @@ ClassMethod Stats() As %DynamicArray
         }
         do entry.%Set("consecutiveFailures", streak, "number")
         do entry.%Set("lastError", lastError, $select(lastError = "": "null", 1: "string"))
-        set entry.state = $select(streak = 0: "healthy", streak < 3: "failing", 1: "down")
+        set interval = ##class(DecisionClock.Config).PipelineIntervalMinutes(rs.pipeline)
+        set since = $system.SQL.DATEDIFF("mi", rs.lastRun, now)
+        set stale = since > ((2 * interval) + ..#STALEGRACE)
+        set entry.lastRun = rs.lastRun
+        do entry.%Set("expectedIntervalMinutes", +interval, "number")
+        do entry.%Set("minutesSinceLastRun", +since, "number")
+        do entry.%Set("stale", stale, "boolean")
+        set entry.state = $select(stale: "stale", streak = 0: "healthy", streak < 3: "failing", 1: "down")
         do result.%Push(entry)
     }
     return result

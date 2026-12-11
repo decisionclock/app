@@ -48,6 +48,13 @@ ClassMethod WarehouseId() As %String
     return $get(^DecisionClock.Config("warehouseId"), "LOC-WARE-001")
 }
 
+/// How often a pipeline is expected to run, in minutes. The weather feed service polls
+/// every hour (see DecisionClock.Setup); a pipeline with no setting is taken to be hourly too.
+ClassMethod PipelineIntervalMinutes(pipeline As %String) As %Integer
+{
+    return $get(^DecisionClock.Config("pipelineIntervalMinutes", pipeline), 60)
+}
+
 /// Outdoor relative humidity (percent) above which an alert is raised. A demo assumption.
 ClassMethod HumidityThreshold() As %Numeric
 {
