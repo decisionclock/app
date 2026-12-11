@@ -114,6 +114,66 @@ class Ranking(unittest.TestCase):
         self.assertEqual(self.ranked(rows), ["more", "fewer"])
 
 
+class Difficulty(unittest.TestCase):
+    """How much judgement the figures leave to the person deciding. Counted, not guessed."""
+
+    def facts(self, **changes):
+        decision = {"type": "expedite", "group": "can_wait", "helpsFrom": "2026-12-11", "decideBy": "2026-12-18",
+                    "ordersHurtTotal": 0, "lateValueAvoidedIfDecidedToday": 500.0}
+        decision.update(changes)
+        return decision
+
+    def test_an_action_that_helps_in_every_scenario_and_hurts_no_order_is_a_clear_call(self):
+        decision, _ = clock()
+        self.assertEqual(decision["difficulty"]["label"], "clear")
+        self.assertEqual((decision["difficulty"]["helpShare"], decision["difficulty"]["hurtShare"]), (1.0, 0.0))
+
+    def test_the_price_of_an_expedite_is_not_in_the_data_so_the_break_even_is_given(self):
+        decision, _ = clock()
+        self.assertIn("cost_unknown", decision["difficulty"]["reasons"])
+        self.assertEqual(decision["difficulty"]["breakEvenCost"], 500)
+
+    def test_a_change_of_priority_costs_nothing_to_ask_for(self):
+        result = decisions.difficulty([1, 1], [0, 0], self.facts(type="reallocate"), "2026-12-11")
+        self.assertNotIn("cost_unknown", result["reasons"])
+        self.assertIsNone(result["breakEvenCost"])
+
+    def test_on_the_last_day_there_is_no_time_to_find_out_more(self):
+        decision, _ = clock("2026-12-18")
+        self.assertIn("time_pressure", decision["difficulty"]["reasons"])
+        self.assertNotIn("time_pressure", clock("2026-12-15")[0]["difficulty"]["reasons"])
+
+    def test_an_action_that_only_starts_to_help_later_is_marked_too(self):
+        result = decisions.difficulty([1, 1], [0, 0], self.facts(helpsFrom="2026-12-13"), "2026-12-11")
+        self.assertIn("opens_later", result["reasons"])
+
+    def test_helping_in_too_few_scenarios_is_a_close_call(self):
+        # Four scenarios in five is the line: 3 of 5 is a close call, 4 of 5 is not.
+        self.assertEqual(decisions.difficulty([1, 1, 1, 1, 1], [0, 0, 0, 1, 1], self.facts(), "2026-12-11")["label"], "close_call")
+        self.assertEqual(decisions.difficulty([1, 1, 1, 1, 1], [0, 0, 0, 0, 1], self.facts(), "2026-12-11")["label"], "clear")
+
+    def test_a_supplier_that_is_often_very_late_makes_the_expedite_a_close_call(self):
+        # Three days late in half of its history: then two days sooner is still too late.
+        model = montecarlo.DelayModel({"S1": [0] * 10 + [3] * 10})
+        result = decisions.plan(Twin(slipped()), model, iterations=40, seed=3, threshold=0.1)
+        decision = next(d for d in result["decisions"] if d["type"] == "expedite")
+        self.assertTrue(0 < decision["difficulty"]["helpShare"] < 0.8)
+        self.assertEqual(decision["difficulty"]["label"], "close_call")
+
+    def test_an_order_made_later_makes_it_a_trade_off_even_when_the_gain_is_steady(self):
+        result = decisions.difficulty([2, 2], [1, 1], self.facts(ordersHurtTotal=3), "2026-12-11")
+        self.assertEqual(result["label"], "trade_off")
+        self.assertIn("trade_off", result["reasons"])
+
+    def test_scenarios_where_the_action_makes_things_worse_are_counted(self):
+        result = decisions.difficulty([1, 1, 1, 1], [0, 0, 0, 2], self.facts(), "2026-12-11")
+        self.assertEqual((result["helpShare"], result["hurtShare"]), (0.75, 0.25))
+
+    def test_an_action_that_no_longer_helps_is_not_a_decision_to_weigh(self):
+        result = decisions.plan(Twin(slipped("2026-12-19")), ON_TIME, iterations=5, seed=1)
+        self.assertTrue(all(d["difficulty"]["label"] == "none" for d in result["decisions"]))
+
+
 class DelayModel(unittest.TestCase):
     def test_same_seed_same_scenarios_and_different_seed_differs(self):
         model = montecarlo.DelayModel({"S1": [0, 1, 2, 3, 5, 0, 0, 1, 4, 2, 6]})

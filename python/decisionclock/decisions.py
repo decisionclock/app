@@ -25,6 +25,9 @@ LISTED_ORDERS = 20
 # shares are fractions of the scenario count, so a move of exactly 10 points must not be
 # lost to rounding (0.3 - 0.2 is slightly less than 0.1 in floating point).
 NOTICEABLE = 0.1 - 1e-9
+# An action whose gain shows up in fewer than four scenarios in five is a close call: with
+# other luck it changes nothing, so the figures alone do not settle it.
+CLEAR_SHARE = 0.8
 
 
 def improvement(twin, scenario_list, baseline, action, base_policy=None):
@@ -169,6 +172,39 @@ def inspections(twin, scenario_list, base_policy, exposed, urgent_days):
 GROUP_RANK = {"decide_today": 0, "can_wait": 1, "no_longer_helps": 2}
 
 
+def difficulty(baseline_late, action_late, decision, as_of):
+    """How much judgement the figures leave to the person deciding.
+
+    baseline_late and action_late are the late counts of the same scenarios without and with
+    the action. The label is "trade_off" when some order is made noticeably later, else
+    "close_call" when the action helps in fewer than CLEAR_SHARE of the scenarios, else
+    "clear"; "none" for an action that no longer helps. The other reasons do not change the
+    label: "time_pressure" (today is the last day), "opens_later" (deciding today is too
+    early) and "cost_unknown" (an expedite has a price the data does not hold; breakEvenCost
+    is the value of the orders it keeps on time, the most it can cost and still pay).
+    """
+    n = len(baseline_late)
+    help_share = sum(1 for before, after in zip(baseline_late, action_late) if after < before) / n
+    hurt_share = sum(1 for before, after in zip(baseline_late, action_late) if after > before) / n
+    result = {"label": "none", "reasons": [], "helpShare": round(help_share, 2), "hurtShare": round(hurt_share, 2), "breakEvenCost": None}
+    if decision["group"] == "no_longer_helps":
+        return result
+    reasons = result["reasons"]
+    if decision["ordersHurtTotal"]:
+        reasons.append("trade_off")
+    if help_share < CLEAR_SHARE:
+        reasons.append("close_call")
+    if decision["decideBy"] == as_of:
+        reasons.append("time_pressure")
+    if decision["helpsFrom"] and decision["helpsFrom"] > as_of:
+        reasons.append("opens_later")
+    if decision["type"] in ("expedite", "combined"):
+        reasons.append("cost_unknown")
+        result["breakEvenCost"] = decision["lateValueAvoidedIfDecidedToday"]
+    result["label"] = "trade_off" if "trade_off" in reasons else "close_call" if "close_call" in reasons else "clear"
+    return result
+
+
 def ranking_key(decision):
     """Order of the rows: urgency first (the group, then the last day the action works),
     and within the same urgency the action that keeps more money on time, then more orders."""
@@ -277,6 +313,8 @@ def plan(twin, model, iterations=200, seed=20261211, expedite_days=2, min_lead_d
             "ordersHurt": [{"orderId": o, "lateProbabilityBefore": round(base_probability.get(o, 0.0), 2), "lateProbabilityAfter": round(probability[o], 2)}
                            for o in hurt_orders[:LISTED_ORDERS]],
         }
+        # Counted on the same day as the order lists above.
+        decision["difficulty"] = difficulty(baseline["late"], result_shown["late"], decision, from_day(twin.as_of))
         if "expedite" in action:
             sid = next(iter(action["expedite"]))
             decision["shipment"] = shipment_facts(sid, expedite_days, min_lead_days)
