@@ -1,0 +1,46 @@
+{
+  "name": "Decision Clock synthetic zone humidity",
+  "version": "1.0",
+  "seed": 20261211,
+  "synthetic": true,
+  "license": "MIT",
+  "generator": "tools/generate_zone_humidity.py",
+  "locationId": "LOC-WARE-001",
+  "snapshot": "2026-12-11T08:00Z",
+  "period": {
+    "from": "2026-12-08T00:00Z",
+    "to": "2026-12-11T08:00Z",
+    "step": "1 hour"
+  },
+  "files": {
+    "zones.csv": {
+      "rows": 3,
+      "columns": {
+        "zoneId": "zone id, unique",
+        "locationId": "warehouse location id from the contest data",
+        "name": "zone name",
+        "kind": "dock, ambient or cool",
+        "temperatureSetpoint": "degrees C the zone is held at",
+        "source": "always synthetic_zone_sensor"
+      }
+    },
+    "readings.csv": {
+      "rows": 243,
+      "columns": {
+        "zoneId": "zone id from zones.csv",
+        "observedAt": "hour in UTC, YYYY-MM-DDTHH:MM",
+        "humidity": "relative humidity in the zone, percent",
+        "temperature": "air temperature in the zone, degrees C",
+        "source": "always synthetic_zone_sensor"
+      }
+    },
+    "item_zones.csv": {
+      "rows": 16,
+      "columns": {
+        "itemId": "component id from the contest data",
+        "zoneId": "zone the item is kept in (invented)",
+        "source": "always synthetic_assignment"
+      }
+    }
+  }
+}

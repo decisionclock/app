@@ -1,0 +1,4 @@
+zoneId,locationId,name,kind,temperatureSetpoint,source
+ZONE-DOCK,LOC-WARE-001,Receiving dock,dock,9.0,synthetic_zone_sensor
+ZONE-AMBIENT,LOC-WARE-001,Ambient racking,ambient,18.0,synthetic_zone_sensor
+ZONE-COOL,LOC-WARE-001,Cool room,cool,12.0,synthetic_zone_sensor

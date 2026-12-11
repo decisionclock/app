@@ -1,0 +1,17 @@
+itemId,zoneId,source
+PART001,ZONE-AMBIENT,synthetic_assignment
+PART002,ZONE-COOL,synthetic_assignment
+PART003,ZONE-AMBIENT,synthetic_assignment
+PART004,ZONE-COOL,synthetic_assignment
+PART005,ZONE-AMBIENT,synthetic_assignment
+PART006,ZONE-AMBIENT,synthetic_assignment
+PART007,ZONE-AMBIENT,synthetic_assignment
+PART008,ZONE-AMBIENT,synthetic_assignment
+PART009,ZONE-AMBIENT,synthetic_assignment
+PART010,ZONE-AMBIENT,synthetic_assignment
+PART011,ZONE-COOL,synthetic_assignment
+PART012,ZONE-DOCK,synthetic_assignment
+PART013,ZONE-COOL,synthetic_assignment
+PART014,ZONE-AMBIENT,synthetic_assignment
+PART015,ZONE-DOCK,synthetic_assignment
+PART016,ZONE-AMBIENT,synthetic_assignment
