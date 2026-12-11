@@ -45,14 +45,19 @@ class DelayModel:
             "p90DaysLate": max(ordered[min(len(ordered) - 1, int(len(ordered) * 0.9))], 0),
         }
 
-    def sample_arrival(self, rng, shipment, as_of):
-        """Arrival day of an open shipment. It has not arrived by the snapshot, so only delays
-        that put the arrival after the snapshot day are possible; if the shipment is overdue
-        by more than anything in the history, it arrives on its ETA or the next day."""
+    def possible_arrivals(self, shipment, as_of):
+        """The arrival days an open shipment is drawn from, each equally likely. It has not
+        arrived by the snapshot, so only delays that put the arrival after the snapshot day
+        are possible. Empty when the shipment is overdue by more than anything in the history."""
         delays, _ = self.delays_for(shipment["supplier"])
-        possible = [d for d in delays if shipment["committed"] + d > as_of]
+        return [shipment["committed"] + d for d in delays if shipment["committed"] + d > as_of]
+
+    def sample_arrival(self, rng, shipment, as_of):
+        """Arrival day of an open shipment: one of possible_arrivals, or, when there is none,
+        its ETA or the day after the snapshot, whichever is later."""
+        possible = self.possible_arrivals(shipment, as_of)
         if possible:
-            return shipment["committed"] + rng.choice(possible)
+            return rng.choice(possible)
         return max(shipment["eta"] or 0, as_of + 1)
 
 
