@@ -304,6 +304,13 @@ const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
 let ticket = 0;
 let state = {demand: "plan", plan: null, overview: null, selected: null};
 
+// The bar an action has to clear to be offered: the average number of late orders it must
+// avoid (the threshold of the plan, one unless a run asks otherwise). An action under the
+// bar is not said to have stopped helping: it may still avoid a third of an order.
+const bar = () => { const t = state.plan && state.plan.threshold !== undefined ? state.plan.threshold : 1; return t === 1 ? "one late order" : t + " late orders"; };
+const below = () => "avoids less than " + bar() + " on average";
+const reaches = () => "avoids at least " + bar() + " on average";
+
 async function call(path, options) {
   const response = await fetch(API + path, Object.assign({headers: {"Content-Type": "application/json"}, credentials: "same-origin"}, options));
   const body = await response.json().catch(() => ({error: {message: "The server answered " + response.status + " without JSON."}}));
@@ -356,13 +363,13 @@ function renderClock() {
   const row = (d, i) => {
     let track;
     if (d.group === "no_longer_helps") {
-      track = `<span class="shut-line"></span><span class="shut-label">Saves less than one order on any day</span>`;
+      track = `<span class="shut-line"></span><span class="shut-label">Avoids less than ${esc(bar())} on any decision day</span>`;
     } else {
       // The window normally opens today; an action that only starts to help later opens then.
       const from = opensLater(d, p) ? daysBetween(p.asOf, d.helpsFrom) / n * 100 : 0;
       const width = (daysBetween(p.asOf, d.decideBy) + 1) / n * 100;
       // Days inside the window on which the action does not reach the threshold are cut out of the bar.
-      const gaps = (d.gapDays || []).map(g => `<span class="bar-gap" title="Deciding on ${esc(day(g))} does not save a whole order" style="left:${daysBetween(p.asOf, g) / n * 100}%;width:${100 / n}%"></span>`).join("");
+      const gaps = (d.gapDays || []).map(g => `<span class="bar-gap" title="Decided on ${esc(day(g))} it ${esc(below())}" style="left:${daysBetween(p.asOf, g) / n * 100}%;width:${100 / n}%"></span>`).join("");
       track = `<span class="bar ${decided(d) ? "decided" : d.group === "decide_today" ? "closing" : ""}" style="left:${from}%;width:${width - from}%"></span>${gaps}
         <span class="bar-label" style="left:${width}%">${decided(d) ? (d.issueChoice === "declined" ? "Declined" : "Decided") + ", SCO issue closed. The window was open until " : opensLater(d, p) ? "Too early today: decide from " + esc(day(d.helpsFrom)) + " to " : d.group === "decide_today" ? "Decide by " : "Open until "}${esc(day(d.decideBy))}${gapNote(d)}${d.issueId && !decided(d) ? ", SCO issue " + esc(d.issueStatus) : ""}</span>`;
     }
@@ -373,11 +380,11 @@ function renderClock() {
       <span class="gain ${gain >= p.threshold ? "" : "none"}">${gainCell(d, gain)}</span>
     </button>`;
   };
-  // What can still be decided comes first; actions that no longer save an order are folded away.
+  // What can still be decided comes first; actions under the bar on every day are folded away.
   const live = [], shut = [];
   p.decisions.forEach((d, i) => (d.group === "no_longer_helps" ? shut : live).push(row(d, i)));
   const rows = live.join("");
-  const folded = shut.length ? `<details class="shut-rows"${shut.length && p.decisions.indexOf(state.selected) >= 0 && state.selected.group === "no_longer_helps" ? " open" : ""}><summary>${shut.length} ${shut.length === 1 ? "action no longer saves" : "actions no longer save"} an order, whatever day it is decided</summary>${shut.join("")}</details>` : "";
+  const folded = shut.length ? `<details class="shut-rows"${shut.length && p.decisions.indexOf(state.selected) >= 0 && state.selected.group === "no_longer_helps" ? " open" : ""}><summary>${shut.length === 1 ? "1 action avoids" : shut.length + " actions avoid"} less than ${esc(bar())} on average, whatever day ${shut.length === 1 ? "it is" : "they are"} decided</summary>${shut.join("")}</details>` : "";
   // Stock in a humid zone: not a decision to record, a look to take before the first pick.
   const checks = (p.inspections || []).map((c, i) => {
     const width = (daysBetween(p.asOf, c.firstPickDay) + 1) / n * 100;
@@ -392,7 +399,7 @@ function renderClock() {
     (rows || (folded ? "" : '<p class="note" style="padding:16px 20px">No candidate actions for this data.</p>')) + checks + folded;
 }
 
-// True when deciding today does not yet reach the threshold but a later day does.
+// True when deciding today does not yet reach the bar but a later day does.
 function opensLater(d, p) { return d.helpsFrom && d.helpsFrom > p.asOf; }
 // The days inside the window that do not work, in words; empty for an unbroken window.
 function gapDaysText(d) { return (d.gapDays || []).map(day).join(", "); }
@@ -421,14 +428,14 @@ function renderHeadline() {
   const done = p.decisions.filter(d => d.group === "decide_today" && decided(d)).length;
   const top = todo[0];
   $("headline").textContent = top ? "Today: " + actionTitle(top).charAt(0).toLowerCase() + actionTitle(top).slice(1) + "."
-    : soon.length ? "Nothing to decide today. " + actionTitle(soon[0]) + " starts to help on " + day(soon[0].helpsFrom) + " and stops on " + day(soon[0].decideBy) + "."
+    : soon.length ? "Nothing to decide today. " + actionTitle(soon[0]) + " " + reaches() + " only if decided from " + day(soon[0].helpsFrom) + " to " + day(soon[0].decideBy) + "."
     : done ? "Today's decisions are recorded."
     : open ? "Nothing to decide today. " + (open === 1 ? "One window is" : open + " windows are") + " still open."
     : "Nothing you can decide today would save an order.";
   if (!top) { $("topline").textContent = ""; return; }
   const v = top.lateValueAvoidedIfDecidedToday, gain = top.expectedLateAvoidedIfDecidedToday, count = "about " + Math.round(gain) + " fewer late orders";
   $("topline").textContent = (v > 0.5 ? "It keeps about " + money(roughly(v)) + " of orders on time (" + count + ")." : "It means " + count + ".") +
-    " After " + day(top.decideBy) + " it no longer helps.";
+    " Decided after " + day(top.decideBy) + " it " + below() + ".";
 }
 
 // Decisions already taken: they are part of the outlook above and are not offered again.
@@ -522,7 +529,7 @@ function renderNotice() {
   $("notice-order").onchange = () => { const out = $("notice-draft").querySelector(".draft-out"); if (out) out.remove(); };
 }
 function windowText(f) {
-  return !f ? "not offered" : f.group === "no_longer_helps" ? "no longer helps" : (f.group === "decide_today" ? "decide by " : "can wait until ") + day(f.decideBy);
+  return !f ? "not offered" : f.group === "no_longer_helps" ? below() + " on any day" : (f.group === "decide_today" ? "decide by " : "can wait until ") + day(f.decideBy);
 }
 function renderNewsResult(r) {
   const c = r.change, news = r.arrivalOverrides[0], late = c.expectedLate, value = c.expectedLateValue;
@@ -564,7 +571,7 @@ function renderBrief() {
     (plannedLost ? " Another " + plannedLost + (plannedLost === 1 ? " is" : " are") + " planned demand that no customer has placed yet." : "");
   $("runinfo").textContent = "Simulation " + p.id + ": " + b.iterations + " possible futures in " + p.seconds + " s";
   $("assumptions").innerHTML = p.assumptions.concat(p.warnings).map(a => "<li>" + esc(a) + "</li>").join("") +
-    `<li>An action counts only if it avoids at least ${esc(p.threshold)} late order on average across the simulated futures. In 9 of 10 futures no more than ${b.p90Late} orders are late; the worst had ${b.maxLate}.</li>
+    `<li>An action is offered only if it ${esc(reaches())} across the simulated futures. One under that bar is listed as such; it may still avoid part of an order. In 9 of 10 futures no more than ${b.p90Late} orders are late; the worst had ${b.maxLate}.</li>
      <li>${p.snapshot.placedOrders} placed orders, ${p.snapshot.planOrders} planned orders, ${p.snapshot.inboundShipments} open inbound shipments, ${p.snapshot.lots} lots. Seed ${p.seed}, data fingerprint ${esc(p.snapshot.hash)}.</li>`;
   document.querySelectorAll("[data-demand]").forEach(x => x.setAttribute("aria-pressed", x.dataset.demand === state.demand));
 }
@@ -663,7 +670,7 @@ function callChecks(d) {
   if (c.reasons.includes("cost_unknown")) checks.push("what the supplier charges for the faster delivery" + (c.breakEvenCost > 0 ? ": the orders it keeps on time are worth " + money(c.breakEvenCost) + ", and a late order is not a lost one, so the charge should be well below that" : ""));
   if (c.reasons.includes("trade_off")) checks.push("the orders it makes later, listed on this page, and whether any of those customers matters more than the ones it helps");
   if (c.reasons.includes("close_call")) checks.push("whether the supplier is likely to be late this time: the gain depends on it");
-  if (c.reasons.includes("time_pressure")) checks.push("that the request can go out today: tomorrow it no longer saves a whole order");
+  if (c.reasons.includes("time_pressure")) checks.push("that the request can go out today: decided tomorrow it " + below());
   if (c.reasons.includes("opens_later")) checks.push("the plan again on the day it starts to help");
   return checks;
 }
@@ -682,11 +689,11 @@ function explain(d, p) {
   const v = d.lateValueAvoidedIfDecidedToday;
   lines.push("If this is decided today, about " + one(d.expectedLateAvoidedIfDecidedToday) + " fewer orders ship late: " + one(b.expectedLate) + " if nothing changes, " + one(d.expectedLateWithAction) + " with this action." +
     moneyLine(d, p));
-  lines.push(d.group === "no_longer_helps" ? "Whichever day it is decided on, it saves less than one order, so it is not worth a decision."
-    : opensLater(d, p) ? "It does not help yet: decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + " it saves at least one order" + (gapDaysText(d) ? ", except on " + gapDaysText(d) : "") + "; before and after that it does not." +
+  lines.push(d.group === "no_longer_helps" ? "Whichever day it is decided on, it " + below() + ". That is under the bar this plan sets for offering an action, not the same as no effect: the figure above is what it would still do."
+    : opensLater(d, p) ? "Decided today it " + below() + ". Decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + " it " + reaches() + (gapDaysText(d) ? ", except on " + gapDaysText(d) : "") + "; before and after those days it stays under that." +
       (d.expectedLateAvoidedOnShownDay !== undefined ? " Decided on " + day(d.helpsFrom) + ", about " + one(d.expectedLateAvoidedOnShownDay) + " fewer orders ship late." : "")
-    : "The last day is " + day(d.decideBy) + ": decided later, " + (s ? "the delivery cannot be brought forward far enough (it needs at least " + s.minLeadDays + (s.minLeadDays === 1 ? " day" : " days") + " of notice)" : "too many of the orders are already late") + ", and it saves less than one order.");
-  if (gapDaysText(d) && !opensLater(d, p)) lines.push("The window is not unbroken: decided on " + gapDaysText(d) + " it does not save a whole order, although it does on a later day.");
+    : "The last day is " + day(d.decideBy) + ": decided later, " + (s ? "the delivery cannot be brought forward far enough (it needs at least " + s.minLeadDays + (s.minLeadDays === 1 ? " day" : " days") + " of notice)" : "too many of the orders are already late") + ", and it " + below() + ".");
+  if (gapDaysText(d) && !opensLater(d, p)) lines.push("The window is not unbroken: decided on " + gapDaysText(d) + " it " + below() + ", although it reaches that on a later day.");
   lines.push((d.ordersHelpedTotal ? d.ordersHelpedTotal + " orders become noticeably less likely to be late" : "No single order changes noticeably") +
     (d.ordersHurtTotal ? ", and " + d.ordersHurtTotal + " become more likely to be late; both lists are on this page." : "; no order is made noticeably later."));
   if (d.difficulty && CALLS[d.difficulty.label]) {
@@ -718,10 +725,10 @@ function renderDetail() {
   if (!d) return;
   if (d.type === "inspect") return renderInspection(d, p);
   $("d-title").textContent = actionTitle(d);
-  $("d-sub").textContent = (d.group === "no_longer_helps" ? "On no decision day from today on does this save a whole order."
-      : opensLater(d, p) ? "Decided today this does not save a whole order; it does if decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + (gapDaysText(d) ? ", except on " + gapDaysText(d) : "") + ". The orders below are for a decision on " + day(d.helpsFrom) + "."
-      : d.group === "decide_today" ? "The last day this still works is " + day(d.decideBy) + "."
-      : "This can wait: it still works if decided by " + day(d.decideBy) + ".");
+  $("d-sub").textContent = (d.group === "no_longer_helps" ? "Whatever day it is decided, this " + below() + "."
+      : opensLater(d, p) ? "Decided today this " + below() + "; it reaches that if decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + (gapDaysText(d) ? ", except on " + gapDaysText(d) : "") + ". The orders below are for a decision on " + day(d.helpsFrom) + "."
+      : d.group === "decide_today" ? "The last day this still " + reaches() + " is " + day(d.decideBy) + "."
+      : "This can wait: it still " + reaches() + " if decided by " + day(d.decideBy) + ".");
   // One line of what it is worth and how sure that is; the reasoning is under Why.
   const worth = d.lateValueAvoidedIfDecidedToday, inPlaced = d.lateValueAvoidedPlacedOrders;
   $("d-facts").textContent = d.group === "no_longer_helps" ? "" : [
@@ -796,8 +803,8 @@ async function loadPlan(recalculate) {
 // First-run tour. Each step points at one part of the page; the choice not to see it again
 // is kept in the browser (localStorage), nothing is sent to the server.
 const TOUR = [
-  {at: "#headline", title: "The verdict", text: "One sentence for the morning: the most urgent action, what it is worth and the last day it still helps."},
-  {at: "#clock", title: "The decision calendar", text: "Each row is one action you could take. Its bar ends on the last day the action still saves orders. Red closes within two days, blue can wait. Click a row to see why, which orders it helps, and to record what you decided."},
+  {at: "#headline", title: "The verdict", text: "One sentence for the morning: the most urgent action, what it is worth and the last day it is still worth deciding."},
+  {at: "#clock", title: "The decision calendar", text: () => "Each row is one action you could take. Its bar ends on the last day the action still " + reaches() + ". Red closes within two days, blue can wait. Click a row to see why, which orders it helps, and to record what you decided."},
   {at: ".controls .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled as such."},
   {at: "#rerun", title: "Simulate again", text: "Replays the warehouse in 200 possible futures with the supplier delays seen in the past. It takes about 20 seconds."},
   {at: "nav", title: "The other pages", text: "What if: try news from a supplier before deciding. Customers: orders that will be late whatever is chosen, with a draft notice. Warehouse: the SCO figures and humidity by storage zone. Next lot: which lot of an item ships next."},
@@ -843,7 +850,7 @@ function tourStep(index) {
   tour.index = Math.max(0, Math.min(index, tour.steps.length - 1));
   const step = tour.steps[tour.index], last = tour.index === tour.steps.length - 1;
   $("tour-title").textContent = step.title;
-  $("tour-text").textContent = step.text;
+  $("tour-text").textContent = typeof step.text === "function" ? step.text() : step.text;
   $("tour-steps").textContent = (tour.index + 1) + " of " + tour.steps.length;
   $("tour-back").hidden = tour.index === 0;
   $("tour-skip").hidden = last;
