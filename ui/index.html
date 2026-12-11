@@ -211,7 +211,7 @@
       <span><i style="background:var(--closing)"></i>Decide today</span>
       <span><i style="background:var(--open)"></i>Can wait until the bar ends</span>
       <span><i style="border-top:2px dashed var(--shut);height:0"></i>No longer helps</span>
-      <span><i style="background:repeating-linear-gradient(135deg, var(--open) 0 4px, #8585f2 4px 8px)"></i>Inspect before the first pick</span>
+      <span><i style="background:repeating-linear-gradient(135deg, var(--closing) 0 4px, #ff8b95 4px 8px);margin-right:3px"></i><i style="background:repeating-linear-gradient(135deg, var(--open) 0 4px, #8585f2 4px 8px)"></i>Striped: inspect before the first pick</span>
     </div>
 
     <details class="news" id="news">
@@ -411,13 +411,15 @@ function renderInEffect() {
 
 // News from a supplier: a trial run with one shipment on a new day, compared with the same
 // run without it. The form is filled by hand; nothing here is saved.
+// The promised day, or the snapshot day when the shipment is already overdue: an arrival in the past cannot be tried.
+function newsDay(option) { const promised = option.dataset.committed, asOf = state.plan.asOf; return promised < asOf ? asOf : promised; }
 function renderNews() {
   const p = state.plan, select = $("news-shipment"), kept = select.value;
   select.innerHTML = (p.openShipments || []).map(s => `<option value="${esc(s.shipmentId)}" data-committed="${esc(s.committed)}">${esc(s.supplierName)}, ${esc(s.shipmentId)}, promised ${esc(day(s.committed))}</option>`).join("");
   if (kept && [...select.options].some(o => o.value === kept)) select.value = kept;
   $("news").hidden = !select.options.length;
   $("news-day").min = p.asOf;
-  if (!$("news-day").value && select.selectedOptions[0]) $("news-day").value = select.selectedOptions[0].dataset.committed;
+  if (!$("news-day").value && select.selectedOptions[0]) $("news-day").value = newsDay(select.selectedOptions[0]);
   $("news-result").innerHTML = "";
 }
 // The optional model only fills the form in from a pasted message: a person checks the two
@@ -490,12 +492,12 @@ function renderNewsResult(r) {
   const head = "If the shipment " + news.shipmentId + " from " + news.supplierName + " arrives on " + day(news.arrival) + " instead of " + day(news.committed) + ", about " + one(late.after) + " orders ship late instead of " + one(late.before) +
     (diff ? " (" + one(Math.abs(diff)) + " " + sign + ")" : " (no change)") + "." +
     (value && value.change ? " In money, the late orders are worth " + money(value.after) + " instead of " + money(value.before) + "." : "");
-  const moved = c.decisions.map(d => "<li>" + esc(actionTitle(d)) + ": was " + esc(windowText(d.before)) + ", now " + esc(windowText(d.after)) + "</li>").join("");
+  const moved = c.decisions.map(d => "<li>" + esc(actionTitle(d) + (d.shipment ? " (shipment promised " + day(d.shipment.committedArrival) + ")" : "")) + ": was " + esc(windowText(d.before)) + ", now " + esc(windowText(d.after)) + "</li>").join("");
   $("news-result").innerHTML = "<p>" + esc(head) + "</p>" +
     (moved ? "<p>What changes among the decisions:</p><ul>" + moved + "</ul>" : "<p>No decision changes its group or its last day.</p>") +
     `<p class="note">Trial simulation ${esc(r.id)}. The arrival day is taken as certain; every other shipment is simulated as before. The plan above already allows for this supplier's usual delays, so a firm date can leave fewer orders late even when it is after the promised one.</p>`;
 }
-$("news-shipment").onchange = () => { $("news-day").value = $("news-shipment").selectedOptions[0].dataset.committed; $("news-result").innerHTML = ""; };
+$("news-shipment").onchange = () => { $("news-day").value = newsDay($("news-shipment").selectedOptions[0]); $("news-result").innerHTML = ""; };
 $("news-form").onsubmit = async event => {
   event.preventDefault(); clearError();
   const p = state.plan, q = p.params || {}, body = {demand: state.demand, pin: false, arrivalOverrides: {[$("news-shipment").value]: $("news-day").value}};

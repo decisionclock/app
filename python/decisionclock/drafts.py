@@ -50,11 +50,11 @@ def supplier_expedite(result, shipment_id):
              "promisedArrival": written(shipment["committedArrival"]), "requestedArrival": written(wanted.isoformat()), "replyBy": written(decision["decideBy"])}
     subject = "Earlier delivery of shipment %s" % shipment_id
     text = ("Hello,\n\n"
-            "We are writing about shipment %s (%s), promised for %s.\n\n"
+            "We are writing about shipment %s, promised for %s: %s.\n\n"
             "Could you deliver it by %s? Several of our holiday orders are waiting for these components.\n\n"
             "Please let us know by %s whether the earlier date is possible. If it is possible only at an extra charge, tell us the charge and we will confirm.\n\n"
             "Thank you."
-            % (shipment_id, items, facts["promisedArrival"], facts["requestedArrival"], facts["replyBy"]))
+            % (shipment_id, facts["promisedArrival"], items, facts["requestedArrival"], facts["replyBy"]))
     return subject, text, facts
 
 

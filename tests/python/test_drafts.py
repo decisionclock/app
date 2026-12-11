@@ -45,7 +45,7 @@ class Templates(unittest.TestCase):
         made = drafts.draft(RESULT, "supplier_expedite", "SHIP-0042", OFF)
         self.assertEqual((made["source"], made["subject"]), ("template", "Earlier delivery of shipment SHIP-0042"))
         # Two days sooner than the 18th; the answer is needed by the last day the action works.
-        self.assertIn("shipment SHIP-0042 (240 x Gingerbread tin), promised for 18 December 2026", made["text"])
+        self.assertIn("shipment SHIP-0042, promised for 18 December 2026: 240 x Gingerbread tin.", made["text"])
         self.assertIn("Could you deliver it by 16 December 2026?", made["text"])
         self.assertIn("Please let us know by 13 December 2026", made["text"])
         self.assertEqual(made["facts"]["supplier"], "Golden Oven Bakery")
