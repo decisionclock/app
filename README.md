@@ -1,0 +1,255 @@
+# Decision Clock
+
+**TL;DR.** Decision Clock tells a warehouse manager which decisions are about to stop being possible. On the CrunchCo holiday dataset in InterSystems Supply Chain Orchestrator (SCO) it simulates the next two weeks and shows the last day on which each corrective action, such as expediting a shipment, still saves orders. Around that it gives the Monday-morning picture: which suppliers deliver late, which stock can no longer ship, which orders are already late, and whether damp weather needs attention. All four contest tasks run on native SCO features, start with three commands, and are checked by 257 automated tests against the source data.
+
+Built for the InterSystems programming contest "Holiday Rush Supply Chain" on the required image `intersystems/supplychainorchestrator-community:2026.1-1.7.3`.
+
+## What it shows on the contest data
+
+All figures are calculated as of the data snapshot date, 11 December 2026, not from the system clock.
+
+| Question | Answer in the data |
+|---|---|
+| Do suppliers deliver when they promised? | 59.6 % of 1,667 completed supply shipments arrived on or before the committed date. The best supplier is at 67.0 %, the worst at 55.6 %. 22 open shipments are already overdue. |
+| Which lot do I ship next? | For each item: the first lot that expires more than 21 days after the ship date, a pick plan across lots, and the shortage if stock runs out. |
+| How much stock can still ship? | 52.6 % of on-hand units (64,569 of 122,783) expire within 21 days and cannot ship. Another 5,091 units are expired. |
+| Which orders are late? | 171 of 670 open sales orders: 93 not shipped by the committed ship date, 78 shipped but not closed by the committed delivery date. |
+| Is humidity a problem? | Two episodes above the 75 % threshold in the demo weather feed. Both reached about 90 % outdoors, but only one matters indoors (see "Dew point" below). |
+
+## Quick start
+
+Requirements:
+
+- Docker with Compose v2, `git`, `make`, `bash` and Python 3.9+ on the host (Python is used only by the tests).
+- About 8 GB of free disk space; the SCO image is 6.5 GB.
+- Free local ports 52773 (web) and 1972 (IRIS superserver). Override them with `SCO_WEB_PORT` and `SCO_SUPERSERVER_PORT`.
+- Network access to `containers.intersystems.com`, Docker Hub and GitHub on the first run.
+- No `sudo` and no manual steps in the SCO user interface.
+
+Tested on macOS (Apple Silicon). Not yet tested on Linux or Windows.
+
+```bash
+git clone <this repository> decision-clock && cd decision-clock
+make up          # start SCO, the web gateway and the weather mock
+make bootstrap   # fetch the contest dataset, load it, create cubes, KPIs, dashboard, pipeline
+make check       # optional: run all tests
+```
+
+`make bootstrap` takes about two minutes and is safe to repeat. Then open:
+
+- Interface (Monday brief, Decision Clock, next lot): <http://127.0.0.1:52773/decisionclock/api/ui>
+- Dashboard: <http://127.0.0.1:52773/csp/sc/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=DecisionClock/Warehouse.dashboard>
+- Overview API: <http://127.0.0.1:52773/decisionclock/api/overview>
+
+Sign in with the default account of the SCO Community image (`SuperUser`, password `SYS`). Other commands: `make down` stops the stack and keeps the data, `make reset` deletes the data volume, `make logs` follows the logs.
+
+### What bootstrap changes in SCO
+
+Everything is local to the development container and repeatable from an empty volume:
+
+- Loads the 17 contest CSV files. 16 go through SCO's own `DataLoader`; `BOM.csv` is loaded by this project because the built-in loader skips it.
+- Clears the "change password at next login" flag of the built-in accounts, which otherwise makes every REST call answer 401. Passwords are not changed. Do not expose this container to a network.
+- Switches IRIS BI on for the `/csp/sc` web application, which ships with it off.
+- Adds two business hosts to the SCO production and creates the web application `/decisionclock/api`.
+
+## The four contest tasks
+
+### 1. Supplier performance KPI
+
+- Cube `DecisionClockSupplierDelivery` over SCO supply shipments.
+- Native SCO KPIs `SupplierOnTimeDelivery` (by supplier) and `SupplierOverdueShipments`.
+- A shipment is on time when it arrived on or before the committed arrival date, compared by calendar day. Early arrivals count as on time. Open shipments are not in the denominator; overdue open shipments are a separate KPI so they are not hidden.
+- SCO's built-in shipment cube counts only arrivals within 8 hours of the committed time as on time, which gives 15 % on this data and measures open shipments against the system clock. That is why Decision Clock has its own cube.
+
+### 2. Next-expiring lot API
+
+`GET /decisionclock/api/items/{itemId}/next-lot?shipDate=YYYY-MM-DD&quantity=N&minDays=N`
+
+- Returns the next lot to ship, a pick plan across lots for the requested quantity, the unfilled quantity, and every skipped lot with its reason (`expired`, `expires_too_soon`, `no_stock`, `blocked`, `unknown_expiry`).
+- A lot can ship only if it expires **more than** 21 days after the ship date. A lot expiring exactly 21 days later is skipped; the contest data has such lots. `minDays` changes the window.
+- The rules are a pure Python module (`python/decisionclock/fefo.py`) run through Embedded Python.
+
+```bash
+curl -u SuperUser:SYS "http://127.0.0.1:52773/decisionclock/api/items/PART004/next-lot?quantity=500"
+```
+
+### 3. Humidity alerts
+
+```
+weather feed ──HTTP──> Business Service ──> Business Process ──> SCO custom objects
+(Open-Meteo format)    (SCO production)     (SCO production)     HumidityReading, HumidityEpisode
+                                                                        │
+                              native SCO Issue <── issue KPI <── cubes ─┘
+```
+
+- A business service in the SCO production polls the feed every hour. Readings and episodes are stored as custom SCO objects created through the SCO Data Model API, so they also appear in the SCO Data API.
+- An episode is a continuous run of hours above the threshold. SCO raises one issue per active episode through its issue KPI mechanism, does not duplicate it on later polls, and closes it when the episode ends.
+- A feed that fails or goes stale is reported as such. It is never read as low humidity, and the last known data stays in place.
+- By default the feed is the `weather-mock` container: a fixed synthetic series in Open-Meteo format, labelled `synthetic_mock` everywhere. It keeps the demo reproducible, because the snapshot date is in the future. The live Open-Meteo API has the same interface.
+
+**Dew point.** The alert itself uses outdoor relative humidity, as the task asks. But outdoor humidity says little about a heated warehouse: cold air at 92 % holds little water, and at 18 °C indoors the same air is at about 30 %. DecisionClock computes the dew point and the humidity the outdoor air would have at warehouse temperature, and uses it only to set the issue's priority. In the demo feed a cold foggy night (92.3 % outdoors, 29.6 % indoor equivalent) is low priority, while a warm wet front (89.7 % outdoors, 81.1 % indoor equivalent) is high priority. The warehouse temperature (18 °C) and the threshold (75 %) are assumptions and are labelled as such in the API. The indoor figure is an estimate, not a measurement.
+
+### 4. Warehouse dashboard
+
+![IRIS BI dashboard DecisionClock/Warehouse](docs/img/dashboard.jpg)
+
+- Native IRIS BI dashboard `DecisionClock/Warehouse`: supplier on-time delivery, shipments by outcome, stock by shelf life, sales orders by state and by customer, sales value by product, humidity and humidity episodes.
+- Kept in source control as the class `DecisionClock.Dashboard.Container` and loaded during bootstrap.
+- Backed by the cubes `DecisionClockInventory`, `DecisionClockSalesOrder`, `DecisionClockSalesOrderLine`, `DecisionClockHumidity`, `DecisionClockHumidityEpisode` and the supplier cube above.
+- Shares are of on-hand units; orders are counted once each; order lines are counted separately from orders.
+
+## Custom dataset: humidity inside the warehouse
+
+The contest data has outdoor weather only. `data/synthetic/zone-humidity/` adds hourly sensor readings for three storage zones and an item-to-zone assignment: 243 readings, generated with a fixed seed by `tools/generate_zone_humidity.py`, described in [its README](data/synthetic/zone-humidity/README.md). It is synthetic, labelled as such everywhere, and supplements the contest data without replacing any of it.
+
+Bootstrap loads it into three custom SCO objects. `GET /humidity/zones` and the interface then answer what the outdoor alert cannot: on the snapshot morning outdoor humidity is 89.7 %, but only the receiving dock is damp (99 % at 9.6 °C, five hours above the threshold), and 8 shippable lots of PART012 and PART015 are kept there, 12,506 units, to be inspected first. The ambient racking and the cool room are below 50 %.
+
+## Community idea: statistics of integration errors
+
+Implements [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772), which asks for a chart or KPI of production errors. For Sam the point is simple: a weather feed that has silently stopped looks exactly like a dry day. So every poll of the feed is recorded as a run with its outcome.
+
+- Each run is a row of the custom SCO object `PipelineRun` (pipeline, time, Success or Failed, records written, error text), written by the pipeline itself whether it succeeds or fails.
+- The cube `DecisionClockPipelineRun` counts runs by pipeline, outcome and day. Two native SCO KPIs sit on it: `PipelineFailedRuns` and `PipelineSuccessRate`.
+- The warehouse dashboard has a widget "Integration pipeline runs: succeeded and failed".
+- `GET /pipelines` gives runs, failures, success rate, last success, last error and a state: healthy, failing (one or two failed runs in a row) or down (three or more). The interface turns its feed line into a warning when the feed is not healthy.
+
+Any other pipeline can use the same log with one call: `do ##class(DecisionClock.Pipeline.Log).Record(name, succeeded, records, error)`.
+
+## How the clock works
+
+![Monday brief: the verdict and the decision calendar](docs/img/monday-brief.jpg)
+
+![Decision windows: each bar ends on the last day the action still works](docs/img/decision-clock.jpg)
+
+Most supply chain views rank problems by size. This one ranks decisions by how long they stay open. Open `http://localhost:52773/decisionclock/api/ui` (the browser asks for the SCO login).
+
+- **The twin.** `python/decisionclock/twin.py` replays the warehouse day by day from the snapshot date: inbound shipments arrive, lots that no longer meet the 21-day rule drop out, and each kit order ships only when every component on its bill of materials is there, first expired first out. Only materials limit shipping; the data has no labour or dock capacity.
+- **Uncertainty.** Each open inbound shipment draws its delay from that supplier's own completed shipments before the snapshot (259 to 304 per supplier). Every action is judged on the same simulated futures, so a difference comes from the action and not from luck.
+- **The clock.** For each candidate action every decision day from the snapshot to the horizon is simulated, and the last one on which it still avoids at least one late order on average is its deadline. Nothing is assumed about the gain falling over time: a full search written separately in the tests must give the same days. Actions are grouped into *Decide today* (the window closes today or within the next two days, so it cannot be left for the next review), *Can wait* and *No longer helps*. Candidates: expedite one inbound shipment by two days, serve the smallest waiting orders first, or both. "No longer helps" means none of these candidates helps, not that nothing could.
+- **Native issues.** Each *Decide today* row becomes one SCO issue (`SC_Data.Issue`, category `DecisionClock`). Recording the decision closes it through the SCO issue API. A later run does not reopen an issue a person closed.
+- **The first screen.** The headline names the most urgent action, the line under it says what it is worth and its last day. Placed orders and planned demand are counted apart, never added into one late figure. "Explain this decision" in the detail panel gives the reasoning in plain sentences built from the plan's own figures; no language model is involved.
+- **Humidity, shelf life and the calendar together.** Stock kept in a storage zone that has been humid appears in the same calendar as "Inspect ... before it ships", with the first day the simulation picks it and the orders that ship from it. Lots still ship in order of expiry and nothing is written off; the row says by when a look is needed. The zone data is the synthetic dataset below.
+- **Start over.** "Start over" at the bottom of the page (`POST /decisions/reset`) forgets the recorded decisions and reopens their SCO issues, for a demonstration or a decision recorded by mistake.
+- **First visit.** The page opens with a short tour that points at each part in turn (Next, Back, Skip, "Don't show again"); "Show me around" in the header starts it again. The choice is kept in the browser only.
+- **Decisions feed back.** A decision is recorded as done or not done. An action that is done becomes part of the baseline: the next simulation counts the shipment as expedited (or the priority as changed), stops offering that action, and shows the outlook with and without the decisions taken. Orders, stock and shipments in SCO are not changed; the supplier is not contacted.
+
+What it finds on the contest data, 200 simulated futures, orders due by 25 December:
+
+| Demand | Orders | Expected late | Decisions |
+|---|---|---|---|
+| Placed orders only (the API default) | 263 | about 85, of which 82 were already past their ship date on the snapshot day | None. Component stock and inbound cover the open orders; no candidate saves a whole order. |
+| Placed orders plus the part of the demand plan not yet ordered (shown first in the interface) | 754 | about 400 | PART008 runs short. Expediting the shipments that carry it helps only if decided by 13 or 14 December, so two of the three expedites are *Decide today* and become SCO issues; changing order priority stays useful until 22 December. |
+
+The second row is planned demand, not customer orders, and the screen says so. The interface opens on it because that is where decisions are still open; one click switches to placed orders only. Bootstrap runs both once, so the page opens with a result. The demand plan is four to ten times larger than the orders placed so far, so the two rows bracket what the season may bring. Planned orders have ids that start with `PLAN|`.
+
+## REST API
+
+Base path `/decisionclock/api`, HTTP Basic authentication with an SCO account, JSON responses. Errors look like `{"error": {"code": "...", "message": "..."}}`.
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/health` | Service status and snapshot date |
+| GET | `/overview` | Headline figures for suppliers, stock, sales orders and humidity, each with its definition and the names of the SCO KPIs holding the same numbers |
+| GET | `/suppliers` | On-time rate, lateness and overdue open shipments per supplier, worst first; `pageSize`, `pageIndex` |
+| POST | `/decisions/reset` | Forget the recorded decisions and reopen their SCO issues |
+| GET | `/items` | Items that have lots in inventory, with their names |
+| GET | `/items/{itemId}/next-lot` | Next lot to ship and pick plan, with the item's name |
+| GET | `/ui` | The single-page interface: Monday brief, decision detail, next-lot lookup |
+| POST | `/simulations` | Runs the twin and the Decision Clock on current SCO data. Optional body: `demand` (`firm` or `plan`), `horizon`, `iterations` (10 to 1000), `seed`, `expediteDays`, `minLeadDays`, `forecastShare`, `threshold`, `pin` (`false` for a trial run that does not replace the result shown in the interface or touch SCO issues) |
+| GET | `/results/{id}` | A stored simulation result |
+| GET | `/decisions` | Latest result for `demand=firm` or `demand=plan`; the first call runs one |
+| POST | `/issues/{id}/resolve` | Closes a native SCO issue with a note: `{"note": "...", "choice": "accepted"}`. `choice` is optional, `accepted` or `declined`; an accepted action is in effect in every later simulation, on the terms it was offered with (days earlier, minimum lead time), whatever the settings of that later run |
+| GET | `/pipelines` | Run statistics and state of the integration pipelines |
+| GET | `/humidity/zones` | Humidity by storage zone and the shippable lots to inspect, from the synthetic zone dataset |
+| GET | `/humidity` | Latest reading, forecast, episodes with their SCO issues, feed health |
+| POST | `/humidity/refresh` | Polls the weather feed now, through the SCO production |
+
+Native SCO KPIs created by Decision Clock, readable at `/api/SC/scbi/v1/kpi/values/{name}`: `SupplierOnTimeDelivery`, `SupplierOverdueShipments`, `StockExpiringSoon`, `StockExpired`, `LateSalesOrders`, `SalesValueByProduct`, `WarehouseHumidityAlert`, `WarehouseHumidityPeak`, `WarehouseHumidHours`, `PipelineFailedRuns`, `PipelineSuccessRate`.
+
+The percentage KPIs of SCO 1.7.3 round up to a whole number. The project's own routes compute rates from the raw counts and show one decimal.
+
+## Tests
+
+`make check` needs a running, bootstrapped stack and runs:
+
+| Suite | Count | What it checks |
+|---|---|---|
+| `tests/python` | 143 | FEFO rules, dew point and episode logic, the weather mock, the warehouse twin, Monte Carlo, scoring and the Decision Clock on control cases; no IRIS needed |
+| `tests/objectscript` | 49 | Delivery, shelf-life and order rules; the humidity and Decision Clock issue life cycles on real SCO objects |
+| `tests/smoke` | 65 | REST end to end. Expected values are recomputed from the contest CSV files, independently of the application code; simulation results are compared with a run built straight from the CSV files |
+
+### Test report
+
+Last full run: 9 December 2026, Apple Silicon laptop, Docker Desktop, from an empty volume (`make reset && make up && make bootstrap && make bootstrap && make check`). Bootstrap is run twice on purpose, to prove a repeat does not break or duplicate anything.
+
+| Suite | Result |
+|---|---|
+| `tests/python` | 143 of 143 passed |
+| `tests/objectscript` | 49 of 49 passed |
+| `tests/smoke` | 65 of 65 passed |
+
+Measured in the container: a decision plan with 200 simulated futures takes about 3 seconds on placed orders and about 18 seconds with plan demand. Not tested: Linux x86-64 and Windows hosts; the image and the stack have only been run on ARM64 macOS.
+
+## Install as an IPM package
+
+`module.xml` describes the package `decision-clock`. It has been installed on an empty volume from the repository folder and from the archive built by `package`, and the test suites pass on the result. It is not published in a registry yet.
+
+```bash
+make up
+make ipm         # instead of make bootstrap; same result, installed through IPM
+make check
+```
+
+Things worth knowing:
+
+- **IPM on this image.** The SCO Community image records IPM 0.10.7 as installed but has no IPM classes, so the `zpm` command does not exist. `scripts/ipm-install.sh` restores them from the installer file inside the image (`/usr/irissys/dist/install/misc/zpm.xml`) and maps them with `zpm "enable -map -globally"`. No network is needed. The installer prints "Cannot downgrade zpm from version 0.10.7 to 0.10.5"; the classes are compiled before that check and the command works.
+- **The contest dataset is not in the package.** When the package is installed from a registry or an archive and the dataset is not yet in SCO, the classes are installed and the remaining step is printed: `do ##class(DecisionClock.Setup).Run("<folder with the CSV files>/", "<package folder>/")`.
+- **Where the files go.** Python code, the interface, the synthetic dataset and the deferred classes are copied to `<mgr>/decisionclock/`.
+- **Weather.** The synthetic weather feed is a compose service. Without it the humidity pipeline reports the feed as unavailable and everything else works.
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `compose.yaml`, `Makefile`, `webgateway/` | Local stack; ports bound to 127.0.0.1 |
+| `scripts/` | Dataset download (pinned commit), bootstrap, test runner, discovery probes |
+| `src/DecisionClock/` | ObjectScript: setup, rules, cubes, KPIs, REST, humidity pipeline |
+| `src-deferred/` | Cubes and dashboard that depend on the custom SCO objects; compiled after those are created |
+| `data/synthetic/zone-humidity/` | Synthetic zone humidity dataset and its description |
+| `python/decisionclock/` | Calculation modules for Embedded Python |
+| `weather-mock/` | Synthetic weather feed |
+| `ui/` | The single-page interface, served by the REST class |
+| `tools/` | Snapshot builder from the CSV files (second route for tests) and a local proxy for interface work |
+| `tests/` | The three test suites |
+| `docs/` | Contest compliance table and screenshots |
+
+The contest dataset is downloaded by `scripts/fetch-data.sh` and is not stored in this repository. `compose.yaml` and `webgateway/` are derived from `intersystems-community/sco-community-setup-example` (MIT).
+
+## Known limits
+
+- The dashboard does not yet show the snapshot date or have a date filter.
+- The ended humidity episode in the demo feed has no issue, because issues are raised only while an episode is active.
+- Definitions of "late order" and the 21-day boundary are choices made for this entry; they are stated in the API responses and easy to change in `DecisionClock.Orders` and `DecisionClock.Config`.
+- The simulation treats supplier delays as independent and assumes received components have 60 days of shelf life; the data has no expiry dates for inbound stock.
+- A full run takes about 3 seconds on placed orders and about 18 seconds with plan demand (200 futures, Apple Silicon laptop); it runs inside the request.
+- Expedite cost and late penalties are not in the data, so nothing is ranked by profit. Rows are ordered by urgency (the last day an action still works) and, within the same urgency, by the value of the orders kept on time, then by their number. Each row shows the value of the orders it keeps on time: a placed order counts with its order value, planned demand with the price the kit has on placed orders. That is order value, not profit.
+- The IPM package is not published in a registry; it installs from the repository folder or a built archive.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+## Bonus table
+
+| Bonus Title | Proof | Added |
+|---|---|---|
+| Embedded Python | `python/decisionclock/`, `src/DecisionClock/Py.cls`, `src/DecisionClock/Setup.cls` | + |
+| Docker container usage | `compose.yaml`, `Makefile` | + |
+| Custom dataset | `data/synthetic/zone-humidity/`, `tools/generate_zone_humidity.py`, `GET /humidity/zones` | + |
+| IPM package | `module.xml`, `make ipm`, `tests/python/test_package.py`; installs from the folder and from a built archive on an empty volume | + (not yet published) |
+| Community Idea implementation | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772): `src/DecisionClock/Pipeline/Log.cls`, cube `DecisionClockPipelineRun`, KPIs `PipelineFailedRuns` and `PipelineSuccessRate`, dashboard widget, `GET /pipelines` | + |
+| Find a Bug in Supply Chain Orchestrator | | |
+| Online demo | | |
+| Article on Developer Community | | |
+| Video on YouTube | | |
+| Survey | | |
