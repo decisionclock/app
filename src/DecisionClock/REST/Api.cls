@@ -1,0 +1,276 @@
+/// DecisionClock REST API. Served by the web application /decisionclock/api.
+Class DecisionClock.REST.Api Extends %CSP.REST
+{
+
+Parameter CONTENTTYPE = "application/json";
+
+Parameter CHARSET = "utf-8";
+
+XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
+{
+<Routes>
+  <Route Url="/health" Method="GET" Call="Health"/>
+  <Route Url="/ui" Method="GET" Call="Ui"/>
+  <Route Url="/items" Method="GET" Call="Items"/>
+  <Route Url="/items/:itemId/next-lot" Method="GET" Call="NextLot"/>
+  <Route Url="/overview" Method="GET" Call="Overview"/>
+  <Route Url="/suppliers" Method="GET" Call="Suppliers"/>
+  <Route Url="/simulations" Method="POST" Call="Simulate"/>
+  <Route Url="/results/:id" Method="GET" Call="Result"/>
+  <Route Url="/decisions" Method="GET" Call="Decisions"/>
+  <Route Url="/issues/:id/resolve" Method="POST" Call="ResolveIssue"/>
+  <Route Url="/decisions/reset" Method="POST" Call="ResetDecisions"/>
+  <Route Url="/humidity" Method="GET" Call="Humidity"/>
+  <Route Url="/pipelines" Method="GET" Call="Pipelines"/>
+  <Route Url="/humidity/zones" Method="GET" Call="HumidityZones"/>
+  <Route Url="/humidity/refresh" Method="POST" Call="HumidityRefresh"/>
+</Routes>
+}
+
+ClassMethod Health() As %Status
+{
+    set body = {"status": "ok", "asOf": (##class(DecisionClock.Config).AsOf()), "namespace": ($namespace)}
+    return ..Send(200, body)
+}
+
+/// GET /items/{itemId}/next-lot?shipDate=YYYY-MM-DD&quantity=N&minDays=N&locationId=ID
+/// shipDate defaults to the snapshot date, quantity to 1, minDays to the configured policy.
+ClassMethod NextLot(itemId As %String) As %Status
+{
+    set shipDate = $get(%request.Data("shipDate", 1), ##class(DecisionClock.Config).AsOf())
+    set quantity = $get(%request.Data("quantity", 1), 1)
+    set minDays = $get(%request.Data("minDays", 1))
+    set locationId = $get(%request.Data("locationId", 1))
+
+    if (shipDate '? 4N1"-"2N1"-"2N) || ($zdateh(shipDate, 3, , , , , , , -1) = -1) return ..Fail(400, "invalid_ship_date", "shipDate must be a date in the form YYYY-MM-DD.")
+    if ('$isvalidnum(quantity)) || (quantity <= 0) return ..Fail(400, "invalid_quantity", "quantity must be a number greater than 0.")
+    if (minDays '= "") && (minDays '? 1.4N) return ..Fail(400, "invalid_min_days", "minDays must be a whole number of days, 0 or more.")
+    if '##class(DecisionClock.Fefo).ItemExists(itemId) return ..Fail(404, "unknown_item", "There is no product with id '"_itemId_"'.")
+
+    try {
+        set body = ##class(DecisionClock.Fefo).Plan(itemId, shipDate, quantity, minDays, locationId)
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// GET /items - the items that have lots in inventory, with their names, to choose from.
+ClassMethod Items() As %Status
+{
+    try {
+        set body = {"items": (##class(DecisionClock.Fefo).Items())}
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// GET /overview - the headline figures of every area with their definitions and the names
+/// of the native SCO KPIs that hold the same numbers.
+ClassMethod Overview() As %Status
+{
+    try {
+        set body = ##class(DecisionClock.Overview).Get()
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// GET /suppliers?pageSize=N&pageIndex=N - delivery performance per supplier, lowest on-time
+/// rate first, with each supplier's overdue open shipments. pageIndex starts at 0.
+ClassMethod Suppliers() As %Status
+{
+    set pageSize = $get(%request.Data("pageSize", 1), 50)
+    set pageIndex = $get(%request.Data("pageIndex", 1), 0)
+    if (pageSize '? 1.4N) || (pageSize < 1) || (pageSize > 500) return ..Fail(400, "invalid_page_size", "pageSize must be a whole number from 1 to 500.")
+    if pageIndex '? 1.6N return ..Fail(400, "invalid_page_index", "pageIndex must be a whole number, 0 or more.")
+    try {
+        set all = ##class(DecisionClock.Overview).Suppliers()
+        set items = []
+        for i = pageIndex * pageSize:1:((pageIndex + 1) * pageSize) - 1 {
+            quit:i>=all.%Size()
+            do items.%Push(all.%Get(i))
+        }
+        set body = {"asOf": (##class(DecisionClock.Config).AsOf())}
+        do body.%Set("total", all.%Size(), "number")
+        do body.%Set("pageIndex", +pageIndex, "number")
+        do body.%Set("pageSize", +pageSize, "number")
+        set body.definition = "onTimeRate is the percentage of completed shipments that arrived on or before the committed arrival date, compared by calendar day. Early arrivals count as on time. Open shipments are reported separately."
+        set body.kpis = ["SupplierOnTimeDelivery", "SupplierOverdueShipments"]
+        set body.items = items
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// GET /ui - the single-page interface (ui/index.html of the repository).
+ClassMethod Ui() As %Status
+{
+    set file = ##class(DecisionClock.Config).UiFile()
+    if '##class(%File).Exists(file) return ..Fail(404, "ui_missing", "The interface file is not installed.")
+    set stream = ##class(%Stream.FileCharacter).%New()
+    set stream.TranslateTable = "UTF8"
+    $$$QuitOnError(stream.LinkToFile(file))
+    set %response.ContentType = "text/html"
+    set %response.CharSet = "utf-8"
+    while 'stream.AtEnd {
+        write stream.Read(16000)
+    }
+    return $$$OK
+}
+
+/// POST /simulations - runs the warehouse twin and the Decision Clock on the current SCO data.
+/// Body (all optional): horizon, demand (firm|plan), forecastShare, iterations, seed,
+/// expediteDays, minLeadDays, threshold. Answers 201 with the stored result.
+ClassMethod Simulate() As %Status
+{
+    try {
+        set text = %request.Content
+        if $isobject(text) set text = text.Read(1000000)
+        set params = $select($zstrip(text, "<>W") = "": {}, 1: {}.%FromJSON(text))
+    } catch ex {
+        return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    }
+    if '$isobject(params) || 'params.%IsA("%DynamicObject") return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    set problem = ##class(DecisionClock.Simulation).Validate(params)
+    if problem '= "" return ..Fail(400, $piece(problem, "|", 1), $piece(problem, "|", 2))
+    try {
+        set body = ##class(DecisionClock.Simulation).Run(params)
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(201, body)
+}
+
+/// GET /results/{id} - a stored simulation result.
+ClassMethod Result(id As %String) As %Status
+{
+    set body = ##class(DecisionClock.Simulation).Get(id)
+    if body = "" return ..Fail(404, "unknown_result", "There is no simulation result with id '"_id_"'.")
+    return ..Send(200, body)
+}
+
+/// GET /decisions?demand=firm|plan - the latest decision plan for that demand mode;
+/// the first call runs one with default settings.
+ClassMethod Decisions() As %Status
+{
+    set demand = $get(%request.Data("demand", 1), "firm")
+    if (demand '= "firm") && (demand '= "plan") return ..Fail(400, "invalid_demand", "demand must be 'firm' or 'plan'.")
+    try {
+        set body = ##class(DecisionClock.Simulation).Latest(demand)
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// POST /decisions/reset - forgets every recorded decision and reopens its SCO issue.
+/// The next simulation offers the actions again.
+ClassMethod ResetDecisions() As %Status
+{
+    try {
+        set body = {}
+        do body.%Set("reset", ##class(DecisionClock.Twin.Issues).Reset(), "number")
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// POST /issues/{id}/resolve - closes a native SCO issue with a note.
+/// Body: {"note": "...", "choice": "accepted" | "declined"}. choice is optional; an accepted
+/// action is treated as in effect by every later simulation.
+ClassMethod ResolveIssue(id As %String) As %Status
+{
+    set id = $zconvert(id, "I", "URL")
+    try {
+        set text = %request.Content
+        if $isobject(text) set text = text.Read(100000)
+        set body = $select($zstrip(text, "<>W") = "": {}, 1: {}.%FromJSON(text))
+    } catch ex {
+        return ..Fail(400, "invalid_json", "The request body must be a JSON object.")
+    }
+    set note = $zstrip(body.note, "<>W")
+    if note = "" return ..Fail(400, "missing_note", "A note saying what was decided is required.")
+    if $length(note) > 500 return ..Fail(400, "note_too_long", "The note must be at most 500 characters.")
+    set choice = body.choice
+    if (choice '= "") && (choice '= "accepted") && (choice '= "declined") return ..Fail(400, "invalid_choice", "choice must be 'accepted' or 'declined'.")
+    set status = ##class(DecisionClock.Twin.Issues).Status(id)
+    if status = "" return ..Fail(404, "unknown_issue", "There is no issue with id '"_id_"'.")
+    if status = "closed" return ..Fail(409, "already_closed", "The issue is already closed.")
+    set label = $case(choice, "accepted": "Accepted: ", "declined": "Declined: ", : "")
+    set code = ##class(DecisionClock.Twin.Issues).Close(id, label_note)
+    if code '= 200 return ..Fail(500, "internal_error", "SCO did not close the issue (code "_code_").")
+    // The terms the action was offered on are fixed with the decision.
+    do ##class(DecisionClock.Twin.Issues).Terms(id, .expediteDays, .minLeadDays)
+    do ##class(DecisionClock.Twin.Issues).Record(id, choice, note, expediteDays, minLeadDays)
+    return ..Send(200, {"id": (id), "status": "closed", "note": (note), "choice": (choice)})
+}
+
+/// GET /pipelines - run statistics of the integration pipelines (Community Idea DPI-I-772).
+ClassMethod Pipelines() As %Status
+{
+    try {
+        set body = {"pipelines": (##class(DecisionClock.Pipeline.Log).Stats()), "kpis": ["PipelineFailedRuns", "PipelineSuccessRate"]}
+        set body.note = "A pipeline that stops delivering looks like a quiet day unless its failures are counted. State: healthy, failing (1 or 2 failed runs in a row) or down (3 or more)."
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// GET /humidity/zones - humidity inside the warehouse by storage zone (synthetic dataset)
+/// and the shippable lots kept in zones that have been humid.
+ClassMethod HumidityZones() As %Status
+{
+    try {
+        set body = ##class(DecisionClock.Humidity.Zones).State()
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// GET /humidity - latest outdoor humidity, forecast, episodes with their SCO issues, feed health.
+ClassMethod Humidity() As %Status
+{
+    try {
+        set body = ##class(DecisionClock.Humidity.State).Get()
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+/// POST /humidity/refresh - polls the weather feed now, through the SCO production.
+/// Answers 200 with the current state either way; a failed poll shows in feed.lastError.
+ClassMethod HumidityRefresh() As %Status
+{
+    try {
+        set sc = ##class(DecisionClock.Humidity.Pipeline).PollNow()
+        set body = ##class(DecisionClock.Humidity.State).Get()
+        do body.%Set("refreshed", $$$ISOK(sc), "boolean")
+        if $$$ISERR(sc) set body.refreshError = $system.Status.GetErrorText(sc)
+    } catch ex {
+        return ..Fail(500, "internal_error", ex.DisplayString())
+    }
+    return ..Send(200, body)
+}
+
+ClassMethod Send(status As %Integer, body As %DynamicObject) As %Status
+{
+    set %response.Status = status_" "_$case(status, 200: "OK", 201: "Created", 400: "Bad Request", 404: "Not Found", 409: "Conflict", : "Internal Server Error")
+    set %response.ContentType = "application/json"
+    do body.%ToJSON()
+    return $$$OK
+}
+
+ClassMethod Fail(status As %Integer, code As %String, message As %String) As %Status
+{
+    return ..Send(status, {"error": {"code": (code), "message": (message)}})
+}
+
+}

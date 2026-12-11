@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Clock</title>
+<style>
+  /* The verdict sits on an indigo-to-blue band under a black header; below it, a white
+     calendar strip where each action is a bar that ends on the last day it still works.
+     Mint is the one accent: today, the selected tab, focus. */
+  :root {
+    --signal: #2a2fb8; --band: linear-gradient(105deg, #1a1259 0%, #1f2f9c 45%, #1c6fc4 100%);
+    --floor: #eceefd; --panel: #ffffff; --ink: #12123a; --soft: #5a5f86; --rule: #d6d9f5;
+    --hover: #f4f5ff; --tape: #2fe58a; --closing: #ff4757; --open: #4a4ae8; --shut: #a3a8c8;
+    --on-ink: #ffffff; --header: #05060a; --header-ink: #ffffff; --header-soft: #b9bdd6;
+    --field: #ffffff; --stop: var(--ink); --radius: 4px;
+    --display: "SF Pro Display", "Segoe UI Variable Display", "Inter", system-ui, sans-serif;
+    --text: "SF Pro Text", "Segoe UI Variable Text", "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow-x: clip; background: var(--floor); color: var(--ink); font: 15px/1.5 var(--text); }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--tape); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  header { display: flex; align-items: center; gap: 20px; padding: 14px 36px; background: var(--header); color: var(--header-ink); }
+  header h1 { font: 700 20px/1 var(--display); letter-spacing: .3px; margin: 0; }
+  header .date { color: var(--header-soft); font-size: 14px; }
+  nav { margin-left: auto; display: flex; gap: 2px; }
+  nav button { background: transparent; border: 0; color: var(--header-soft); padding: 8px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button[aria-selected=true] { color: var(--header-ink); border-bottom-color: var(--tape); }
+
+  main { padding: 0 36px 60px; max-width: 1320px; margin: 0 auto; }
+  .lead { font: 700 64px/1.04 var(--display); letter-spacing: -1.6px; margin: 0 0 14px; max-width: 24ch; }
+  .hero { background: var(--band); color: #fff; padding: 34px calc(50vw - 50%) 30px; margin: 0 calc(50% - 50vw) 28px; }
+  .hero .sub, .hero .note { color: #d3d8f5; }
+  .hero .top { font-size: 21px; line-height: 1.4; margin: 0 0 18px; max-width: 60ch; }
+  .hero .top:empty { display: none; }
+  .hero .controls { margin-bottom: 0; }
+  .hero .switch { background: transparent; border-color: #7f8ae0; }
+  .hero .switch button { color: #fff; }
+  .hero .switch button[aria-pressed=true] { background: #fff; color: var(--ink); }
+  .hero .act.quiet { border-color: var(--tape); color: #fff; border-radius: 999px; padding: 8px 18px; }
+  .hero :focus-visible { outline-color: var(--tape); }
+  .lead.wide { max-width: 30ch; }
+  #fefo .lead { color: var(--ink); font-size: 44px; letter-spacing: -1px; margin-top: 34px; }
+  .sub { color: var(--soft); margin: 0 0 22px; max-width: 74ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 26px; }
+  .switch { display: inline-flex; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 3px; }
+  .switch button { border: 0; background: transparent; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+  .switch button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
+  .act { border: 1px solid var(--ink); background: var(--ink); color: var(--on-ink); padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+  .act.quiet { background: transparent; color: var(--ink); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .note { color: var(--soft); font-size: 13px; }
+  .alert { background: var(--panel); border-left: 5px solid var(--closing); padding: 12px 16px; margin-bottom: 20px; }
+
+  /* The clock: one row per action, a bar from today to the last day the action still works. */
+  .clock { background: var(--panel); border-radius: var(--radius); padding: 6px 0 4px; overflow-x: auto; }
+  .clock-row, .clock-head { display: grid; grid-template-columns: minmax(230px, 300px) minmax(520px, 1fr) 190px; align-items: stretch; min-width: 900px; }
+  .clock-head { color: var(--soft); font-size: 12px; }
+  .days { display: grid; grid-template-columns: repeat(var(--n), 1fr); position: relative; }
+  .days > span { text-align: center; padding: 8px 0 6px; border-left: 1px solid var(--floor); }
+  .days > span b { display: block; font: 600 15px/1.2 var(--display); color: var(--ink); }
+  .days > .weekend { background: var(--hover); }
+  .days > .today { background: var(--tape); color: var(--ink); }
+  .clock-row { border-top: 1px solid var(--floor); cursor: pointer; background: transparent; border-left: 0; border-right: 0; border-bottom: 0; width: 100%; text-align: left; padding: 0; }
+  .clock-row:hover, .clock-row[aria-current=true] { background: var(--hover); }
+  .clock-row[aria-current=true] .what { box-shadow: inset 5px 0 0 var(--ink); }
+  .what { padding: 14px 16px 14px 20px; }
+  .what strong { display: block; font: 600 17px/1.25 var(--display); }
+  .what span { color: var(--soft); font-size: 13px; }
+  .track { position: relative; }
+  .track .days { position: absolute; inset: 0; }
+  .track .days > span { padding: 0; }
+  .bar { position: absolute; top: 50%; height: 28px; margin-top: -14px; left: 0; background: var(--open); border-right: 6px solid var(--stop); transform-origin: left; animation: grow .7s cubic-bezier(.2,.7,.2,1) both; }
+  .bar.closing { background: var(--closing); }
+  .bar.check { background: repeating-linear-gradient(135deg, var(--open) 0 8px, #8585f2 8px 16px); }
+  .bar.check.closing { background: repeating-linear-gradient(135deg, var(--closing) 0 8px, #ff8b95 8px 16px); }
+  .bar.decided { background: #c3c7e3; border-right-color: #9197bd; }
+  .bar-label { position: absolute; top: 50%; transform: translateY(-50%); font-size: 13px; white-space: nowrap; padding-left: 10px; color: var(--ink); }
+  .shut-line { position: absolute; top: 50%; left: 0; right: 0; border-top: 2px dashed var(--shut); }
+  .shut-label { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); background: var(--panel); padding: 0 8px; font-size: 13px; color: var(--soft); }
+  .clock-row:hover .shut-label, .clock-row[aria-current=true] .shut-label { background: var(--hover); }
+  .gain { padding: 12px 20px 12px 12px; text-align: right; align-self: center; }
+  .gain b { font: 700 26px/1 var(--display); display: block; }
+  .gain span { font-size: 12px; color: var(--soft); display: block; }
+  .gain .worth { color: var(--ink); margin-top: 4px; white-space: nowrap; }
+  .gain b.more { color: var(--closing); }
+  .gain b small { font-size: 14px; font-weight: 500; color: var(--soft); }
+  .gain.none b { color: var(--shut); }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 12px 4px 0; font-size: 13px; color: var(--soft); }
+  .legend i { display: inline-block; width: 22px; height: 10px; margin-right: 7px; vertical-align: baseline; }
+
+  .detail { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; }
+  .detail h2, .facts h2, h2.plain { font: 600 24px/1.2 var(--display); margin: 0 0 8px; }
+  .detail p { margin: 0 0 10px; max-width: 62ch; }
+  .record { display: flex; gap: 8px; margin: 16px 0 6px; flex-wrap: wrap; }
+  .ineffect { background: var(--panel); border-left: 5px solid var(--tape); border-radius: var(--radius); padding: 12px 18px; margin-bottom: 14px; }
+  .ineffect ul { margin: 6px 0 0; padding-left: 18px; }
+  .record .switch button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
+  /* First-run tour: a cut-out around one element and a card beside it. */
+  .tour-hole { position: fixed; z-index: 50; border-radius: 8px; box-shadow: 0 0 0 200vmax rgba(10, 10, 46, .62); outline: 3px solid var(--tape); pointer-events: none; transition: all .25s ease; }
+  .tour-block { position: fixed; inset: 0; z-index: 49; }
+  .tour-card { position: fixed; z-index: 51; width: min(380px, calc(100vw - 24px)); background: var(--panel); color: var(--ink); border-radius: 10px; padding: 18px 20px 14px; box-shadow: 0 12px 40px rgba(10, 10, 46, .35); }
+  .tour-card h3 { font: 700 18px/1.25 var(--display); margin: 0 0 6px; }
+  .tour-card p { margin: 0 0 14px; }
+  .tour-card .steps { color: var(--soft); font-size: 13px; }
+  .tour-card .row { display: flex; align-items: center; gap: 8px; }
+  .tour-card .row .steps { margin-right: auto; }
+  .tour-card label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); cursor: pointer; }
+  .tour-card input { accent-color: var(--open); width: 16px; height: 16px; }
+  .tour-card :focus-visible { outline-color: var(--open); }
+  header .help { background: transparent; border: 1px solid var(--header-soft); color: var(--header-ink); border-radius: 999px; padding: 5px 14px; cursor: pointer; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .tour-hole { transition: none; } }
+  .picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 -6px; }
+  .picks button { border: 1px solid var(--rule); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+  .picks button:hover { border-color: var(--open); }
+  .record input { flex: 1; min-width: 220px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border-radius: var(--radius); overflow: hidden; }
+  caption { text-align: left; font: 600 17px/1.3 var(--display); padding: 0 0 8px; }
+  th, td { text-align: left; padding: 8px 14px; border-bottom: 1px solid var(--floor); font-variant-numeric: tabular-nums; }
+  th { font-weight: 600; font-size: 13px; color: var(--soft); }
+  .r { text-align: right; white-space: nowrap; }
+  td:first-child { white-space: nowrap; }
+  /* Order rows carry product names: they and the column headings may wrap, the figures may not. */
+  table.orders td:first-child, table.orders th { white-space: normal; }
+  table.orders th.r { min-width: 104px; }
+  .plainlink { background: none; border: 0; padding: 0; font: inherit; color: var(--open); text-decoration: underline; cursor: pointer; }
+  details.explain { margin: 10px 0 16px; }
+  details.explain summary { cursor: pointer; font-weight: 600; }
+  details.explain p { margin: 10px 0 0; max-width: 68ch; }
+  table.orders td small { display: block; font-size: 13px; color: var(--soft); }
+  .nb { white-space: nowrap; }
+  .odds { display: inline-block; width: 64px; height: 8px; background: var(--floor); vertical-align: middle; margin-right: 8px; }
+  .odds i { display: block; height: 100%; background: var(--closing); }
+  .odds.after i { background: var(--open); }
+  .tables { display: grid; gap: 22px; align-content: start; }
+  .state { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 13px; background: var(--floor); }
+  .state.inspect { background: var(--closing); color: #fff; }
+  .state.watch { background: var(--tape); }
+
+  .facts { margin-top: 44px; border-top: 2px solid var(--ink); padding-top: 18px; }
+  .facts dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin: 12px 0 14px; }
+  .facts dt { color: var(--soft); font-size: 13px; }
+  .facts dd { margin: 2px 0 0; font-size: 13px; color: var(--soft); }
+  .facts dd b { display: block; font: 700 30px/1.15 var(--display); color: var(--ink); }
+  details { margin-top: 18px; } summary { cursor: pointer; } details li { color: var(--soft); font-size: 13px; max-width: 80ch; }
+  a { color: var(--open); }
+
+  .lookup { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 26px; }
+  .lookup input { padding: 9px 11px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); }
+  .lookup label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
+  .lookup .act { align-self: end; }
+
+
+  @media (max-width: 860px) {
+    header, main { padding-left: 16px; padding-right: 16px; }
+    .lead { font-size: 38px; letter-spacing: -.8px; }
+    .detail { grid-template-columns: 1fr; }
+    .facts dl { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Decision Clock</h1>
+  <span class="date" id="asof"></span>
+  <nav role="tablist">
+    <button role="tab" data-view="brief" aria-selected="true">Monday brief</button>
+    <button role="tab" data-view="fefo" aria-selected="false">Next lot</button>
+  </nav>
+  <button class="help" id="tour-open">Show me around</button>
+</header>
+<main>
+  <div id="error" class="alert" role="alert" hidden></div>
+
+  <section id="brief">
+    <div class="hero">
+    <p class="lead" id="headline">Reading the warehouse…</p>
+    <p class="top" id="topline"></p>
+    <p class="sub" id="subline"></p>
+    <div class="controls">
+      <span class="switch" role="group" aria-label="Demand to plan for">
+        <button data-demand="plan" aria-pressed="true">Orders and demand plan</button>
+        <button data-demand="firm" aria-pressed="false">Placed orders only</button>
+      </span>
+      <button class="act quiet" id="rerun">Run simulation again</button>
+      <span class="note" id="runinfo"></span>
+    </div>
+    </div>
+
+    <div id="ineffect"></div>
+    <div class="clock" id="clock"></div>
+    <div class="legend">
+      <span><i style="background:var(--closing)"></i>Decide today</span>
+      <span><i style="background:var(--open)"></i>Can wait until the bar ends</span>
+      <span><i style="border-top:2px dashed var(--shut);height:0"></i>No longer helps</span>
+      <span><i style="background:repeating-linear-gradient(135deg, var(--open) 0 4px, #8585f2 4px 8px)"></i>Inspect before the first pick</span>
+    </div>
+
+    <div class="detail" id="detail" hidden>
+      <div>
+        <h2 id="d-title"></h2>
+        <p id="d-sub"></p>
+        <details class="explain" id="d-explain"><summary>Explain this decision</summary><div id="d-why"></div><p class="note" id="d-ship"></p></details>
+        <div id="d-resolve"></div>
+      </div>
+      <div class="tables"><div id="d-helped"></div><div id="d-hurt"></div></div>
+    </div>
+    <p class="note" id="counts" style="margin-top:26px"></p>
+    <p class="note" id="nothelped" style="margin-top:6px"></p>
+
+    <div class="facts">
+      <h2>The warehouse on the snapshot day</h2>
+      <dl id="tiles"></dl>
+      <p class="note" id="dash"></p>
+      <div id="zones" style="margin-top:26px"></div>
+      <p class="note" id="feed" style="margin-top:10px"></p>
+      <details><summary>How the clock is calculated</summary><ul id="assumptions"></ul></details>
+      <p class="note" style="margin-top:14px"><button type="button" class="plainlink" id="reset">Start over</button> <span id="reset-note">Forgets the decisions recorded here, reopens their SCO issues and simulates again.</span></p>
+    </div>
+  </section>
+
+  <section id="fefo" hidden>
+    <p class="lead wide">Which lot ships next?</p>
+    <p class="sub" id="f-policy">The first lot to expire that still has enough shelf life on the ship date.</p>
+    <form class="lookup" id="f-form">
+      <label>Item <input id="f-item" list="f-items" placeholder="Name or code" required autocomplete="off"></label><datalist id="f-items"></datalist>
+      <label>Ship date <input id="f-date" type="date" required></label>
+      <label>Quantity <input id="f-qty" type="number" min="1" value="1" style="width:110px"></label>
+      <button class="act">Find the lot</button>
+    </form>
+    <div id="f-out"></div>
+  </section>
+</main>
+<script>
+const API = location.pathname.replace(/\/ui\/?$/, "");
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const utc = iso => new Date(iso + "T00:00:00Z");
+const day = iso => iso ? utc(iso).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"}) : "";
+const shortId = id => /^[0-9a-f-]{36}$/i.test(id) ? id.slice(0, 8) : id;
+const pct = p => Math.round(p * 100) + "%";
+const one = n => (Math.round(n * 10) / 10).toString();
+const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+let ticket = 0;
+let state = {demand: "plan", plan: null, overview: null, selected: null};
+
+async function call(path, options) {
+  const response = await fetch(API + path, Object.assign({headers: {"Content-Type": "application/json"}, credentials: "same-origin"}, options));
+  const body = await response.json().catch(() => ({error: {message: "The server answered " + response.status + " without JSON."}}));
+  if (!response.ok) throw new Error(body.error ? body.error.message : "Request failed: " + response.status);
+  return body;
+}
+function fail(error) { $("error").textContent = error.message; $("error").hidden = false; }
+function clearError() { $("error").hidden = true; }
+
+// An action is named by what the person does: whom to ask, and for what. The shipment id is
+// kept for the detail panel; nobody knows a shipment by its id.
+const supplierName = s => s.supplierName || s.supplier;
+const sooner = s => s.expediteDays + (s.expediteDays === 1 ? " day" : " days") + " sooner";
+function actionTitle(d) {
+  if (d.type === "reallocate") return "Serve the smallest waiting orders first";
+  const ask = "Ask " + supplierName(d.shipment) + " to deliver " + sooner(d.shipment);
+  return d.type === "combined" ? ask + " and serve the smallest orders first" : ask;
+}
+// What the shipment carries (the two largest lines by name) and when it was promised.
+function cargo(s) {
+  const lines = s.items.slice().sort((a, b) => b.quantity - a.quantity), names = lines.slice(0, 2).map(i => i.name || i.item);
+  return names.join(", ") + (lines.length > 2 ? " and " + (lines.length - 2) + " more" : "");
+}
+function promised(s) {
+  const late = daysBetween(s.committedArrival, state.plan.asOf);
+  return "promised " + day(s.committedArrival) + (late > 0 ? ", already " + late + (late === 1 ? " day" : " days") + " overdue" : "");
+}
+const lower = t => t.charAt(0).toLowerCase() + t.slice(1);
+const inspectTitle = c => "Inspect " + c.itemName + " on the " + lower(c.zoneName) + " before it ships";
+const inspectNote = c => c.lots + (c.lots === 1 ? " lot, " : " lots, ") + Math.round(c.units).toLocaleString("en-US") + " units; the zone was humid for " + c.hoursAboveThreshold + " of the last 24 hours";
+function actionNote(d) {
+  if (!d.shipment) return "A change of priority in the warehouse, no supplier involved";
+  return cargo(d.shipment) + "; " + promised(d.shipment);
+}
+
+function renderClock() {
+  const p = state.plan, n = daysBetween(p.asOf, p.horizon) + 1;
+  const cells = extra => Array.from({length: n}, (_, i) => {
+    const date = new Date(utc(p.asOf).getTime() + i * 864e5), weekend = [0, 6].includes(date.getUTCDay());
+    return `<span class="${i === 0 ? "today" : weekend ? "weekend" : ""}">${extra ? date.toLocaleDateString("en-GB", {weekday: "short", timeZone: "UTC"}) + "<b>" + date.getUTCDate() + "</b>" : ""}</span>`;
+  }).join("");
+  const rows = p.decisions.map((d, i) => {
+    let track;
+    if (d.group === "no_longer_helps") {
+      track = `<span class="shut-line"></span><span class="shut-label">Saves less than one order on any day</span>`;
+    } else {
+      // The window normally opens today; an action that only starts to help later opens then.
+      const from = opensLater(d, p) ? daysBetween(p.asOf, d.helpsFrom) / n * 100 : 0;
+      const width = (daysBetween(p.asOf, d.decideBy) + 1) / n * 100;
+      track = `<span class="bar ${decided(d) ? "decided" : d.group === "decide_today" ? "closing" : ""}" style="left:${from}%;width:${width - from}%"></span>
+        <span class="bar-label" style="left:${width}%">${decided(d) ? (d.issueChoice === "declined" ? "Declined" : "Decided") + ", SCO issue closed. The window was open until " : opensLater(d, p) ? "Too early today: decide from " + esc(day(d.helpsFrom)) + " to " : d.group === "decide_today" ? "Decide by " : "Open until "}${esc(day(d.decideBy))}${d.issueId && !decided(d) ? ", SCO issue " + esc(d.issueStatus) : ""}</span>`;
+    }
+    const gain = d.expectedLateAvoidedIfDecidedToday;
+    return `<button class="clock-row" data-open="${i}" aria-current="${state.selected === d}">
+      <span class="what"><strong>${esc(actionTitle(d))}</strong><span>${esc(actionNote(d))}</span></span>
+      <span class="track"><span class="days" style="--n:${n}">${cells(false)}</span>${track}</span>
+      <span class="gain ${gain >= p.threshold ? "" : "none"}">${gainCell(d, gain)}</span>
+    </button>`;
+  }).join("");
+  // Stock in a humid zone: not a decision to record, a look to take before the first pick.
+  const checks = (p.inspections || []).map((c, i) => {
+    const width = (daysBetween(p.asOf, c.firstPickDay) + 1) / n * 100;
+    return `<button class="clock-row" data-inspect="${i}" aria-current="${state.selected === c}">
+      <span class="what"><strong>${esc(inspectTitle(c))}</strong><span>${esc(inspectNote(c))}</span></span>
+      <span class="track"><span class="days" style="--n:${n}">${cells(false)}</span><span class="bar check ${c.group === "decide_today" ? "closing" : ""}" style="left:0;width:${width}%"></span>
+        <span class="bar-label" style="left:${width}%">First picked ${esc(day(c.firstPickDay))}</span></span>
+      <span class="gain"><b title="${money(c.valueSupplied)} on average"><small>about</small> ${money(roughly(c.valueSupplied || 1))}</b><span>of orders ship from it</span><span class="worth">about ${Math.round(c.ordersSupplied)} orders</span></span>
+    </button>`;
+  }).join("");
+  $("clock").innerHTML = `<div class="clock-head"><span class="what">Action</span><span class="days" style="--n:${n}">${cells(true)}</span><span class="gain">If we act today (average of ${p.baseline.iterations} simulations)</span></div>` +
+    (rows || '<p class="note" style="padding:16px 20px">No candidate actions for this data.</p>') + checks;
+}
+
+// True when deciding today does not yet reach the threshold but a later day does.
+function opensLater(d, p) { return d.helpsFrom && d.helpsFrom > p.asOf; }
+
+// A row whose SCO issue is closed has been decided: it no longer counts as urgent.
+function decided(d) { return d.issueId && d.issueStatus === "closed"; }
+
+// Common answers for the decision. Picking one fills the note and the choice: nothing is
+// recorded until the person presses the button, and both stay editable.
+function suggestions(d) {
+  const supplier = d.shipment ? supplierName(d.shipment) : "the supplier";
+  const expedite = "Asked " + supplier + " to deliver " + (d.shipment ? sooner(d.shipment) : "sooner");
+  const yes = text => ({text, choice: "accepted"}), no = text => ({text, choice: "declined"});
+  if (d.type === "expedite") return [yes(expedite), no("Not asking: the cost is too high"), no("Not asking: " + supplier + " cannot deliver sooner")];
+  if (d.type === "reallocate") return [yes("Smallest waiting orders go first from today"), no("Keeping the due-date order")];
+  return [yes(expedite + "; smallest waiting orders go first"), no("No change")];
+}
+
+// The first screen answers one question: what should I do today? It names the most
+// urgent action, what it is worth and its last day; everything else is further down.
+function inspectLine(p) {
+  const urgent = (p.inspections || []).filter(c => c.group === "decide_today");
+  return urgent.length ? "Before picking, inspect " + urgent.map(c => c.itemName).join(" and ") + " on the " + lower(urgent[0].zoneName) + "." : "";
+}
+function renderHeadline() {
+  const p = state.plan;
+  const todo = p.decisions.filter(d => d.group === "decide_today" && !decided(d)), urgent = todo.length, open = p.decisions.filter(d => d.group === "can_wait").length;
+  const done = p.decisions.filter(d => d.group === "decide_today" && decided(d)).length;
+  const top = todo[0];
+  $("headline").textContent = top ? "Today: " + actionTitle(top).charAt(0).toLowerCase() + actionTitle(top).slice(1) + "."
+    : done ? "Today's decisions are recorded."
+    : open ? "Nothing to decide today. " + (open === 1 ? "One window is" : open + " windows are") + " still open."
+    : "Nothing you can decide today would save an order.";
+  if (!top) { $("topline").textContent = ""; $("subline").textContent = inspectLine(p); return; }
+  const v = top.lateValueAvoidedIfDecidedToday, gain = top.expectedLateAvoidedIfDecidedToday, count = "about " + Math.round(gain) + " fewer late orders";
+  const rest = [urgent > 1 ? (urgent - 1 === 1 ? "One more decision closes" : (urgent - 1) + " more decisions close") + " within " + p.urgentDays + " days" : "", open ? open + (urgent > 1 ? " can wait" : open === 1 ? " decision can wait" : " decisions can wait") : ""].filter(Boolean).join(", ");
+  $("topline").textContent = (v > 0.5 ? "It keeps about " + money(roughly(v)) + " of orders on time (" + count + ")." : "It means " + count + ".") +
+    " After " + day(top.decideBy) + " it no longer helps.";
+  // The rest of today, in one quieter line.
+  $("subline").textContent = [rest ? rest + "." : "", inspectLine(p)].filter(Boolean).join(" ");
+}
+
+// Decisions already taken: they are part of the outlook above and are not offered again.
+function renderInEffect() {
+  const p = state.plan, list = p.decisionsInEffect || [];
+  $("ineffect").innerHTML = list.length ? `<div class="ineffect"><b>${list.length === 1 ? "One decision is" : list.length + " decisions are"} in effect.</b> Without ${list.length === 1 ? "it" : "them"} about ${Math.round(p.beforeDecisions.expectedLate)} orders would be late; now about ${Math.round(p.baseline.expectedLate)}.<ul>` +
+    list.map(d => `<li>${esc(actionTitle(d))}${d.note ? " <span class=\"note\">" + esc(d.note) + "</span>" : ""}</li>`).join("") + "</ul></div>" : "";
+}
+
+function renderBrief() {
+  renderInEffect();
+  const p = state.plan, b = p.baseline;
+  $("asof").textContent = "Snapshot of " + day(p.asOf) + " " + p.asOf.slice(0, 4);
+  renderHeadline();
+  // Placed orders and planned demand are never added together: most of the late count is forecast.
+  const placed = b.placedOrdersInScope === undefined ? b.ordersInScope : b.placedOrdersInScope, latePlaced = b.expectedLatePlacedOrders === undefined ? b.expectedLate : b.expectedLatePlacedOrders;
+  const pastPlaced = b.alreadyLatePlacedOrders === undefined ? b.alreadyLateAtSnapshot : b.alreadyLatePlacedOrders;
+  $("counts").textContent = "About " + Math.round(latePlaced) + " of " + placed + " placed orders due by " + day(p.horizon) + " are expected to ship late; " + pastPlaced + " of them were already past their ship date on the snapshot day." +
+    (p.snapshot.demand === "plan" ? " Of " + p.snapshot.planOrders + " planned orders that customers have not placed yet, about " + Math.round(b.expectedLate - latePlaced) + " would be late too." : "");
+  renderClock();
+  const lost = p.notHelpedByAnyAction, past = lost.filter(o => o.alreadyPastDue).length;
+  $("nothelped").textContent = lost.length ? lost.length + " orders are likely to be late whatever is chosen here (" + past + " of them already past due). Their customers can be told now." : "";
+  $("runinfo").textContent = "Simulation " + p.id + ": " + b.iterations + " possible futures in " + p.seconds + " s";
+  $("assumptions").innerHTML = p.assumptions.concat(p.warnings).map(a => "<li>" + esc(a) + "</li>").join("") +
+    `<li>An action counts only if it avoids at least ${esc(p.threshold)} late order on average across the simulated futures. In 9 of 10 futures no more than ${b.p90Late} orders are late; the worst had ${b.maxLate}.</li>
+     <li>${p.snapshot.placedOrders} placed orders, ${p.snapshot.planOrders} planned orders, ${p.snapshot.inboundShipments} open inbound shipments, ${p.snapshot.lots} lots. Seed ${p.seed}, data fingerprint ${esc(p.snapshot.hash)}.</li>`;
+  document.querySelectorAll("[data-demand]").forEach(x => x.setAttribute("aria-pressed", x.dataset.demand === state.demand));
+}
+
+function renderFacts() {
+  const o = state.overview; if (!o) return;
+  const facts = [
+    ["Supplier shipments on time", o.suppliers.onTimeRate + "%", o.suppliers.overdueOpenShipments + " open shipments overdue. Lowest: " + o.suppliers.lowestOnTime.name + ", " + o.suppliers.lowestOnTime.onTimeRate + "%"],
+    ["Stock that cannot ship", (o.stock.expired.shareOfUnits + o.stock.expiringSoon.shareOfUnits).toFixed(1) + "%", o.stock.expired.units.toLocaleString("en") + " units expired, " + o.stock.expiringSoon.units.toLocaleString("en") + " expire within " + o.stock.minShelfLifeDays + " days"],
+    ["Late sales orders", o.salesOrders.late, o.salesOrders.lateShareOfOpenOrders + "% of open orders, worth " + Math.round(o.salesOrders.lateValue).toLocaleString("en") + " " + o.salesOrders.currency],
+    ["Outdoor humidity", o.humidity.outdoorHumidity == null ? "No data" : o.humidity.outdoorHumidity + "%", o.humidity.outdoorHumidity == null ? "Weather feed: " + o.humidity.feedStatus : "Limit " + o.humidity.threshold + "%. Equal to " + o.humidity.warehouseEquivalentHumidity + "% at warehouse temperature. Active alerts: " + o.humidity.activeEpisodes.length],
+  ];
+  $("tiles").innerHTML = facts.map(f => `<div><dt>${esc(f[0])}</dt><dd><b>${esc(f[1])}</b>${esc(f[2])}</dd></div>`).join("");
+  $("dash").innerHTML = `These figures are SCO KPIs. <a href="${esc(o.links.dashboard)}" target="_blank" rel="noopener">Open the warehouse dashboard in SCO</a>`;
+}
+
+function renderZones(z) {
+  const label = {inspect: "Inspect stock", watch: "Watch", ok: "Fine", no_data: "No readings"};
+  $("zones").innerHTML = `<table><caption>Inside the warehouse, by storage zone</caption>
+    <tr><th>Zone</th><th class="r">Humidity now</th><th class="r">Hours above ${esc(z.threshold)}% in the last day</th><th>State</th><th>Shippable stock kept there</th></tr>${z.zones.map(x =>
+    `<tr><td>${esc(x.name)}</td><td class="r">${x.humidity == null ? "" : esc(x.humidity) + "% at " + esc(x.temperature) + " °C"}</td><td class="r">${x.hoursAboveThreshold}</td>
+     <td><span class="state ${esc(x.status)}">${label[x.status]}</span></td>
+     <td>${x.exposedLots ? x.exposedLots + " lots, " + Math.round(x.exposedUnits).toLocaleString("en") + " units of " + esc(x.items.join(", ")) : x.status === "ok" ? "Not at risk" : ""}</td></tr>`).join("")}</table>
+    <p class="note" style="margin-top:8px">Zone sensors and item locations are synthetic: this project's own dataset (seed ${esc(z.dataset.seed)}), not contest data. Outdoor humidity raises the alert; the zones show which room the damp air reached. Lots are listed to be checked, never written off.</p>`;
+}
+
+// Names of the selected action for the orders tables, so "this action" never has to be guessed.
+function actionDoing(d) {
+  if (d.type === "reallocate") return "serving the smallest orders first";
+  const ship = "an earlier delivery from " + supplierName(d.shipment);
+  return d.type === "combined" ? ship + " and serving the smallest orders first" : ship;
+}
+function actionShort(d) { return d.type === "reallocate" ? "Late if smallest go first" : d.type === "combined" ? "Late if both are done" : "Late if delivered sooner"; }
+// A gain is an average over the simulated futures, so it is shown as a round number of
+// orders: "about 10", not "9.8". The exact average stays in the detail panel.
+const about = gain => gain <= 0 ? "0" : "<small>" + (gain < 0.5 ? "under</small> 1" : "about</small> " + Math.round(gain));
+// Money is the value of the orders that ship late, an average like the counts. An action
+// can save orders and still leave more money late, when it favours small orders: say so.
+const money = v => (state.plan.currency === "USD" ? "$" : state.plan.currency ? state.plan.currency + " " : "") + Math.round(Math.abs(v)).toLocaleString("en-US");
+// In the clock the amount is rounded to two figures, as "about" promises; the detail panel has it to the dollar.
+const roughly = v => { const a = Math.abs(v), step = Math.pow(10, Math.max(0, Math.floor(Math.log10(a)) - 1)); return Math.round(a / step) * step; };
+// Money leads, orders follow. Without prices the orders stand alone.
+function gainCell(d, gain) {
+  const v = d.lateValueAvoidedIfDecidedToday;
+  const orders = `<b title="${one(gain)} on average">${about(gain)}</b><span>fewer late orders</span>`;
+  if (v === undefined || Math.abs(v) < 0.5) return orders;
+  const count = `<span class="worth" title="${one(gain)} on average">${about(gain).replace(/<\/?small>/g, "")} fewer late orders</span>`;
+  return (v > 0 ? `<b title="${money(v)} on average"><small>about</small> ${money(roughly(v))}</b><span>of orders on time</span>`
+                : `<b class="more" title="${money(v)} on average"><small>about</small> ${money(roughly(v))}</b><span>more in late orders</span>`) + count;
+}
+const productName = id => (state.plan.names && state.plan.names.products[id]) || id;
+// An order is named by who is waiting for it and until when; what is on it and its id
+// go underneath. Planned demand has no customer yet and says so.
+function orderName(r) {
+  const planned = r.orderId.startsWith("PLAN|"), parts = r.orderId.split("|");
+  const due = r.due || (planned ? parts[2] : null);
+  const kits = r.kits ? r.kits.map(k => k.quantity + " × " + k.product).join(", ") : planned ? productName(parts[1]) : "";
+  const who = planned ? "Planned demand" : r.customer || "Order " + shortId(r.orderId);
+  // "Planned demand" already says it is not an order; a placed order keeps its id, unbroken.
+  const id = !planned && r.customer ? `<span class="nb">order ${esc(shortId(r.orderId))}</span>` : "";
+  const under = [esc(kits), id].filter(Boolean).join("; ");
+  return esc(who) + (due ? ", due " + esc(day(due)) : "") + (under ? "<small>" + under + "</small>" : "");
+}
+function orderTable(title, rows, empty, after, total) {
+  if (!rows.length) return `<p class="note"><b>${esc(title)}.</b> ${esc(empty)}</p>`;
+  if (total > rows.length) title += " (the " + rows.length + " most affected of " + total + ")";
+  const odds = (p, after) => `<span class="odds ${after ? "after" : ""}"><i style="width:${Math.round(p * 100)}%"></i></span>${pct(p)}`;
+  return `<table class="orders"><caption>${esc(title)}</caption><tr><th>Order</th><th class="r">Late if nothing changes</th><th class="r">${esc(after)}</th></tr>${rows.map(r =>
+    `<tr><td>${orderName(r)}</td><td class="r">${odds(r.lateProbabilityBefore)}</td><td class="r">${odds(r.lateProbabilityAfter, true)}</td></tr>`).join("")}</table>`;
+}
+function moneyLine(d, p) {
+  if (d.lateValueAvoidedIfDecidedToday === undefined || !p.baseline.expectedLateValue) return "";
+  const v = d.lateValueAvoidedIfDecidedToday, placed = d.lateValueAvoidedPlacedOrders;
+  return " In money, the late orders are worth " + money(p.baseline.expectedLateValue) + " if nothing changes, " + money(d.expectedLateValueWithAction) + " with this action decided today, " +
+    money(v) + (v >= 0 ? " less" : " more") + "." +
+    (p.snapshot.planOrders ? " Of that difference " + money(placed) + (placed * v >= 0 ? "" : (placed >= 0 ? " less" : " more")) + " is in orders customers have placed; the rest is planned demand, valued at the kit's price." : "");
+}
+// The decision in plain language. Every figure comes from the plan; nothing is generated.
+function explain(d, p) {
+  const b = p.baseline, s = d.shipment, h = s && s.supplierHistory, lines = [];
+  if (s) {
+    lines.push(supplierName(s) + " is due to deliver " + cargo(s) + ", " + promised(s) + "." +
+      (h && h.sampleSize ? " In the past this supplier was late in " + pct(h.lateShare) + " of " + h.sampleSize + " shipments" + (h.basis === "pooled" ? " (counting all suppliers together, because its own history is too short)" : "") + "." : "") +
+      " Kits cannot be packed until these items arrive, so orders wait for them.");
+    lines.push("Asking for delivery " + sooner(s) + " gets the items here before more of those orders fall due." +
+      (d.type === "combined" ? " On top of that, the warehouse would serve the smallest waiting orders first, so that one large order does not hold stock several small ones could ship with." : ""));
+  } else {
+    lines.push("Today the warehouse serves orders by due date. When a component is short, one large order can hold the stock that several small orders could ship with. Serving the smallest waiting orders first ships more orders from the same stock, and makes some large ones wait longer.");
+  }
+  const v = d.lateValueAvoidedIfDecidedToday;
+  lines.push("If this is decided today, about " + one(d.expectedLateAvoidedIfDecidedToday) + " fewer orders ship late: " + one(b.expectedLate) + " if nothing changes, " + one(d.expectedLateWithAction) + " with this action." +
+    moneyLine(d, p));
+  lines.push(d.group === "no_longer_helps" ? "Whichever day it is decided on, it saves less than one order, so it is not worth a decision."
+    : opensLater(d, p) ? "It does not help yet: decided between " + day(d.helpsFrom) + " and " + day(d.decideBy) + " it saves at least one order, before and after that it does not."
+    : "The last day is " + day(d.decideBy) + ": decided later, " + (s ? "the delivery cannot be brought forward far enough (it needs at least " + s.minLeadDays + (s.minLeadDays === 1 ? " day" : " days") + " of notice)" : "too many of the orders are already late") + ", and it saves less than one order.");
+  lines.push((d.ordersHelpedTotal ? d.ordersHelpedTotal + " orders become noticeably less likely to be late" : "No single order changes noticeably") +
+    (d.ordersHurtTotal ? ", and " + d.ordersHurtTotal + " become more likely to be late; both lists are on this page." : "; no order is made noticeably later."));
+  lines.push("These are averages over " + b.iterations + " simulations of the next two weeks, each with supplier delays drawn from past deliveries. They show what is likely, not what is certain." +
+    (p.snapshot.planOrders ? " Most of the orders counted are planned demand that customers have not placed yet." : ""));
+  return lines;
+}
+// A humid zone and the stock in it: when it is first needed, and for how many orders.
+function renderInspection(c, p) {
+  $("d-title").textContent = inspectTitle(c);
+  $("d-sub").textContent = "The first of this stock is picked on " + day(c.firstPickDay) + ". Look at it before then.";
+  $("d-why").innerHTML = [
+    "The " + lower(c.zoneName) + " was above the humidity threshold for " + c.hoursAboveThreshold + " of the last 24 hours, with a peak of " + Math.round(c.peakHumidity) + "%. " + c.itemName + " is kept there: " + c.lots + (c.lots === 1 ? " lot, " : " lots, ") + Math.round(c.units).toLocaleString("en-US") + " units that could still ship.",
+    "Stock ships in order of expiry, so these lots are the next ones to be used. The earliest day any of them is picked, over all " + p.baseline.iterations + " simulations, is " + day(c.firstPickDay) + "; they are picked in " + pct(c.pickedInShare) + " of the simulations.",
+    "On average about " + Math.round(c.ordersSupplied) + " orders worth " + money(c.valueSupplied) + " are packed with " + Math.round(c.unitsPicked).toLocaleString("en-US") + " units from them by " + day(p.horizon) + ". If the stock turns out to be damaged, those are the orders that need another source.",
+    "Humidity changes nothing in the calculation and nothing is written off: this is a list of what to look at and by when. The zone readings and the assignment of items to zones are this project's synthetic data, not contest data."
+  ].map(t => "<p>" + esc(t) + "</p>").join("");
+  $("d-ship").textContent = "";
+  $("d-resolve").innerHTML = '<p class="note">Nothing to record here: SCO already holds the humidity issue. The lots are listed under Humidity by storage zone below and can be looked up on the Next lot page.</p>';
+  $("d-helped").innerHTML = ""; $("d-hurt").innerHTML = "";
+}
+function renderDetail() {
+  const d = state.selected, p = state.plan;
+  $("detail").hidden = !d;
+  if (!d) return;
+  if (d.type === "inspect") return renderInspection(d, p);
+  $("d-title").textContent = actionTitle(d);
+  $("d-sub").textContent = (d.group === "no_longer_helps" ? "On no decision day from today on does this save a whole order."
+      : opensLater(d, p) ? "Decided today this does not save a whole order; it does if decided from " + day(d.helpsFrom) + " to " + day(d.decideBy) + ". The orders below are for a decision on " + day(d.helpsFrom) + "."
+      : d.group === "decide_today" ? "The last day this still works is " + day(d.decideBy) + "."
+      : "This can wait: it still works if decided by " + day(d.decideBy) + ".");
+  $("d-why").innerHTML = explain(d, p).map(t => "<p>" + esc(t) + "</p>").join("");
+  const h = d.shipment && d.shipment.supplierHistory;
+  $("d-ship").textContent = d.shipment ? "Shipment " + d.shipment.shipmentId + " from " + supplierName(d.shipment) + " (" + d.shipment.supplier + ") carries " + d.shipment.items.map(i => i.quantity + " " + (i.name || i.item) + " (" + i.item + ")").join(", ") + "; " + promised(d.shipment) + "." +
+    (h ? " This supplier delivered late in " + pct(h.lateShare) + " of " + h.sampleSize + " past shipments" + (h.basis === "pooled" ? " (all suppliers together: its own history is too short)" : "") + "." : "") : "";
+  $("d-resolve").innerHTML = d.issueId && d.issueStatus !== "closed"
+    ? `<div class="picks" id="picks" aria-label="Common decisions">${suggestions(d).map(s => `<button type="button" data-choice="${s.choice}">${esc(s.text)}</button>`).join("")}</div><form class="record" id="resolve"><span class="switch" id="choice" role="group" aria-label="Decision"><button type="button" data-choice="accepted" aria-pressed="false">Do it</button><button type="button" data-choice="declined" aria-pressed="false">Don't</button></span><input id="note" placeholder="What did you decide?" aria-label="What did you decide?" required maxlength="500"><button class="act" id="record" disabled>Record decision</button></form><p class="note">Pick a common decision, or choose Do it or Don't and write your own note. Recording closes the SCO issue; an action you do is counted as in effect from the next simulation, which starts right away.</p>`
+    : d.issueId ? '<p class="note">Decision recorded' + (d.issueChoice === "declined" ? ": not doing this" : "") + '. The SCO issue for this action is closed.</p>' : "";
+  $("d-helped").innerHTML = orderTable("Orders helped by " + actionDoing(d) + ": chance of being late", d.ordersHelped, "No order changes by 10 points or more.", actionShort(d), d.ordersHelpedTotal);
+  $("d-hurt").innerHTML = orderTable("Orders made later by " + actionDoing(d), d.ordersHurt, "None.", actionShort(d), d.ordersHurtTotal);
+  const form = $("resolve");
+  let choice = "";
+  const choose = value => {
+    choice = value;
+    $("choice").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.choice === value));
+    $("record").disabled = false;
+  };
+  if (form) $("choice").onclick = event => { if (event.target.dataset.choice) choose(event.target.dataset.choice); };
+  if (form) $("picks").onclick = event => {
+    if (event.target.tagName === "BUTTON") { $("note").value = event.target.textContent; choose(event.target.dataset.choice); $("note").focus(); }
+  };
+  if (form) form.onsubmit = async event => {
+    event.preventDefault(); clearError();
+    try {
+      await call("/issues/" + encodeURIComponent(d.issueId) + "/resolve", {method: "POST", body: JSON.stringify({note: $("note").value, choice})});
+      d.issueStatus = "closed"; d.issueChoice = choice; renderDetail(); renderClock(); renderHeadline();
+      if (choice === "accepted") { otherModeIsStale(); loadPlan(true); }  // the action is now part of the baseline
+    } catch (error) { fail(error); }
+  };
+}
+
+function show(view) {
+  for (const v of ["brief", "fefo"]) $(v).hidden = v !== view;
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
+}
+async function loadPlan(recalculate) {
+  const mine = ++ticket, controls = document.querySelectorAll("#rerun, [data-demand]");
+  clearError(); controls.forEach(c => c.disabled = true); $("runinfo").textContent = "Simulating, up to 30 seconds…";
+  try {
+    const plan = recalculate ? await call("/simulations", {method: "POST", body: JSON.stringify({demand: state.demand})}) : await call("/decisions?demand=" + state.demand);
+    if (mine !== ticket) return;  // a newer request has started
+    state.plan = plan;
+    state.selected = plan.decisions.find(d => d.group !== "no_longer_helps") || null;
+    renderBrief(); renderDetail();
+  } catch (error) { fail(error); $("runinfo").textContent = ""; }
+  controls.forEach(c => c.disabled = false);
+}
+
+// First-run tour. Each step points at one part of the page; the choice not to see it again
+// is kept in the browser (localStorage), nothing is sent to the server.
+const TOUR = [
+  {at: "#headline", title: "The verdict", text: "One sentence for the morning: the most urgent action, what it is worth and the last day it still helps."},
+  {at: ".hero .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled."},
+  {at: "#clock", title: "The decision calendar", text: "Each row is one action you could take. Its bar ends on the last day the action still saves orders. Red closes within two days, blue can wait, and the green column is today."},
+  {at: "#detail > div", title: "One action in detail", text: "Click a row to see why its deadline is that day, which orders it helps and which it makes later. Record what you decided here: the SCO issue is closed, and an action you take is counted in the next simulation."},
+  {at: "#rerun", title: "Simulate again", text: "Replays the warehouse in 200 possible futures with the supplier delays seen in the past. It takes about 20 seconds."},
+  {at: "#tiles", title: "The warehouse today", text: "Supplier punctuality, stock that can no longer ship, late orders and humidity. These are SCO KPIs; the link below opens the SCO dashboard."},
+  {at: "#zones", title: "Humidity by storage zone", text: "Which room the damp air has reached, and the lots stored there that should be inspected first."},
+  {at: "nav [data-view=fefo]", title: "Next lot", text: "A second page: for any item, the lot to ship next and the lots that were skipped, with the reason."},
+];
+const TOUR_KEY = "decisionclock.tour.hidden";
+function tourSeen() { try { return localStorage.getItem(TOUR_KEY) === "1"; } catch (e) { return false; } }
+let tour = null;
+
+function startTour() {
+  if (tour) return;
+  show("brief");
+  const steps = TOUR.filter(s => { const e = document.querySelector(s.at); return e && !e.hidden && e.getClientRects().length; });
+  if (!steps.length) return;
+  const block = document.createElement("div"), hole = document.createElement("div"), card = document.createElement("div");
+  block.className = "tour-block"; hole.className = "tour-hole"; card.className = "tour-card";
+  card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-labelledby", "tour-title");
+  card.innerHTML = `<h3 id="tour-title"></h3><p id="tour-text"></p>
+    <div class="row"><span class="steps" id="tour-steps"></span><button class="act quiet" id="tour-skip">Skip</button><button class="act quiet" id="tour-back">Back</button><button class="act" id="tour-next">Next</button></div>
+    <label><input type="checkbox" id="tour-hide"> Don't show again</label>`;
+  document.body.append(block, hole, card);
+  tour = {steps, index: 0, block, hole, card, returnTo: document.activeElement};
+  $("tour-skip").onclick = () => endTour(false);
+  $("tour-back").onclick = () => tourStep(tour.index - 1);
+  $("tour-next").onclick = () => tour.index === tour.steps.length - 1 ? endTour(true) : tourStep(tour.index + 1);
+  tourStep(0);
+}
+
+function placeTour() {
+  if (!tour) return;
+  const box = document.querySelector(tour.steps[tour.index].at).getBoundingClientRect(), pad = 6;
+  const top = Math.max(box.top - pad, 4), bottom = Math.min(box.bottom + pad, innerHeight - 4);
+  Object.assign(tour.hole.style, {left: box.left - pad + "px", top: top + "px", width: box.width + 2 * pad + "px", height: Math.max(bottom - top, 0) + "px"});
+  const card = tour.card.getBoundingClientRect(), gap = 14;
+  // Below the element when there is room, otherwise above it, otherwise inside its lower edge.
+  let y = bottom + gap;
+  if (y + card.height > innerHeight - 8) y = top - gap - card.height;
+  if (y < 8) y = Math.max(8, innerHeight - card.height - 16);
+  const x = Math.min(Math.max(box.left, 12), innerWidth - card.width - 12);
+  Object.assign(tour.card.style, {left: x + "px", top: y + "px"});
+}
+
+function tourStep(index) {
+  tour.index = Math.max(0, Math.min(index, tour.steps.length - 1));
+  const step = tour.steps[tour.index], last = tour.index === tour.steps.length - 1;
+  $("tour-title").textContent = step.title;
+  $("tour-text").textContent = step.text;
+  $("tour-steps").textContent = (tour.index + 1) + " of " + tour.steps.length;
+  $("tour-back").hidden = tour.index === 0;
+  $("tour-skip").hidden = last;
+  $("tour-next").textContent = last ? "Done" : "Next";
+  document.querySelector(step.at).scrollIntoView({block: "center", behavior: "instant"});
+  placeTour();
+  $("tour-next").focus();
+}
+
+function endTour(finished) {
+  if (!tour) return;
+  // Ticking the box hides the tour for good; so does going through it to the end.
+  try { if ($("tour-hide").checked || finished) localStorage.setItem(TOUR_KEY, "1"); } catch (e) { /* private mode: show it again next time */ }
+  tour.block.remove(); tour.hole.remove(); tour.card.remove();
+  const back = tour.returnTo; tour = null;
+  scrollTo({top: 0, behavior: "instant"});
+  if (back && back.focus) back.focus();
+}
+
+addEventListener("resize", placeTour);
+addEventListener("scroll", placeTour, {passive: true});
+addEventListener("keydown", event => {
+  if (!tour) return;
+  if (event.key === "Escape") endTour(false);
+  else if (event.key === "ArrowRight") $("tour-next").click();
+  else if (event.key === "ArrowLeft" && tour.index > 0) $("tour-back").click();
+  else if (event.key === "Tab") {  // keep the focus inside the card
+    const items = [...tour.card.querySelectorAll("button:not([hidden]), input")], first = items[0], lastItem = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); lastItem.focus(); }
+    else if (!event.shiftKey && document.activeElement === lastItem) { event.preventDefault(); first.focus(); }
+  }
+});
+$("tour-open").onclick = startTour;
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.view));
+document.querySelectorAll("[data-demand]").forEach(b => b.onclick = () => { state.demand = b.dataset.demand; const again = state.stale === state.demand; if (again) state.stale = null; loadPlan(again); });
+$("rerun").onclick = () => loadPlan(true);
+$("clock").addEventListener("click", event => {
+  const row = event.target.closest("[data-open], [data-inspect]");
+  if (!row) return;
+  state.selected = row.dataset.open !== undefined ? state.plan.decisions[row.dataset.open] : state.plan.inspections[row.dataset.inspect];
+  document.querySelectorAll(".clock-row").forEach(r => r.setAttribute("aria-current", r === row));
+  renderDetail();
+});
+// The item can be typed as a code or picked by name; the list holds what is in stock.
+let stockItems = [];
+const itemCode = text => { const t = text.trim(), hit = stockItems.find(i => i.name.toLowerCase() === t.toLowerCase() || i.itemId.toLowerCase() === t.toLowerCase()); return hit ? hit.itemId : t; };
+call("/items").then(r => { stockItems = r.items; $("f-items").innerHTML = r.items.map(i => `<option value="${esc(i.name)}">${esc(i.itemId)}</option>`).join(""); }).catch(() => {});
+// A recorded or forgotten decision changes the baseline of both demand modes; the one not
+// on screen is simulated again the next time it is opened.
+const otherModeIsStale = () => { state.stale = state.demand === "plan" ? "firm" : "plan"; };
+// Starting over takes two clicks: the first one asks, the second one does it.
+$("reset").onclick = async () => {
+  const button = $("reset");
+  if (!button.dataset.armed) { button.dataset.armed = "1"; button.textContent = "Yes, forget the recorded decisions"; return; }
+  delete button.dataset.armed; button.textContent = "Start over"; clearError();
+  try {
+    const r = await call("/decisions/reset", {method: "POST", body: "{}"});
+    $("reset-note").textContent = r.reset ? r.reset + (r.reset === 1 ? " decision forgotten." : " decisions forgotten.") + " Simulating again." : "Nothing was recorded.";
+    if (r.reset) { state.selected = null; otherModeIsStale(); loadPlan(true); }
+  } catch (error) { fail(error); }
+};
+$("f-form").onsubmit = async event => {
+  event.preventDefault(); clearError();
+  try {
+    const r = await call("/items/" + encodeURIComponent(itemCode($("f-item").value)) + "/next-lot?shipDate=" + $("f-date").value + "&quantity=" + $("f-qty").value);
+    const item = r.itemName && r.itemName !== r.itemId ? r.itemName : r.itemId, nth = n => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th");
+    const covered = r.pickPlan.reduce((sum, l) => sum + l.quantity, 0);
+    $("f-policy").textContent = r.policy;
+    const x = r.excludedSummary || {};
+    $("f-out").innerHTML = (r.nextLot
+      ? `<h2 class="plain">Ship ${esc(item)} from the lot that expires ${esc(day(r.nextLot.expirationDate))}.</h2>
+         <p class="sub">That is lot ${esc(shortId(r.nextLot.lotId))}: ${r.nextLot.availableQuantity} on hand, ${r.nextLot.daysRemaining} days of shelf life left on the ship date.</p>`
+      : `<h2 class="plain">No lot of ${esc(item)} can ship on that date.</h2>`) +
+      (r.unfilledQuantity > 0 ? `<p class="alert">${r.unfilledQuantity} of ${r.requestedQuantity} cannot be covered by stock that may ship.</p>` : "") +
+      (r.pickPlan.length ? `<table class="orders" style="margin-top:14px"><caption>Pick ${r.requestedQuantity} × ${esc(item)} in this order</caption><tr><th>Pick</th><th>Lot</th><th class="r">Shelf life left on the ship date</th><th class="r">Take</th></tr>${r.pickPlan.map((l, i) =>
+        `<tr><td>${nth(i + 1)}</td><td>Expires ${esc(day(l.expirationDate))}<small>lot ${esc(shortId(l.lotId))}</small></td><td class="r">${l.daysRemaining} days</td><td class="r">${l.quantity}</td></tr>`).join("")}
+        <tr><td></td><td><b>${r.unfilledQuantity > 0 ? "Total, " + r.unfilledQuantity + " short" : "Total, covered in full"}</b></td><td></td><td class="r"><b>${covered} of ${r.requestedQuantity}</b></td></tr></table>` : "") +
+      `<p class="note" style="margin-top:12px">${r.eligibleLots} lots may ship, ${r.eligibleQuantity} units in all. Left out: ${Object.keys(x).map(k => x[k].lots + " " + k.replace(/_/g, " ").replace("expires", "expiring") + " (" + x[k].quantity + " units)").join(", ") || "none"}. ${esc((r.dataWarnings || []).join(" "))}</p>`;
+  } catch (error) { $("f-out").innerHTML = ""; fail(error); }
+};
+
+(async () => {
+  try { state.overview = await call("/overview"); $("f-date").value = state.overview.asOf; renderFacts(); } catch (error) { fail(error); }
+  call("/humidity/zones").then(renderZones).catch(fail);
+  call("/pipelines").then(p => {
+    const w = p.pipelines.find(x => x.pipeline === "weather");
+    if (!w) return;
+    $("feed").textContent = w.state === "healthy"
+      ? "Weather feed is healthy: " + w.runs + " polls, " + w.failedRuns + " failed, last success " + w.lastSuccess + " UTC."
+      : "Weather feed is " + w.state + ": the last " + w.consecutiveFailures + " polls failed (" + w.lastError + "). Humidity figures may be out of date.";
+    $("feed").className = w.state === "healthy" ? "note" : "alert";
+  }).catch(fail);
+  loadPlan(false).then(() => { if (state.plan && !tourSeen()) startTour(); });
+})();
+</script>
+</body>
+</html>
