@@ -23,6 +23,7 @@
       <Resource Name="DecisionClock.Orders.CLS"/>
       <Resource Name="DecisionClock.Overview.CLS"/>
       <Resource Name="DecisionClock.Py.CLS"/>
+      <Resource Name="DecisionClock.Report.Functions.CLS"/>
       <Resource Name="DecisionClock.Setup.CLS"/>
       <Resource Name="DecisionClock.ShelfLife.CLS"/>
       <Resource Name="DecisionClock.Simulation.CLS"/>
