@@ -50,10 +50,32 @@ class Templates(unittest.TestCase):
         self.assertIn("Please let us know by 13 December 2026", made["text"])
         self.assertEqual(made["facts"]["supplier"], "Golden Oven Bakery")
 
+    def test_reply_leaves_time_for_the_specific_delivery_even_if_later_requests_still_help(self):
+        result = json.loads(json.dumps(RESULT))
+        shipment = result["decisions"][0]["shipment"]
+        shipment.update(supplierName="Prairie Crunch Snacks", committedArrival="2026-12-14")
+        for config in (OFF, ON):
+            with self.subTest(provider=config.get("provider")):
+                made = drafts.draft(result, "supplier_expedite", shipment["shipmentId"], config, complete=model(None))
+                self.assertEqual(made["facts"]["requestedArrival"], "12 December 2026")
+                self.assertEqual(made["facts"]["replyBy"], "11 December 2026")
+                self.assertIn("by 11 December 2026", made["text"])
+                self.assertNotIn("13 December 2026", made["text"])
+
     def test_the_date_asked_for_is_never_sooner_than_the_lead_time_allows(self):
         result = json.loads(json.dumps(RESULT))
         result["decisions"][0]["shipment"].update(committedArrival="2026-12-13", expediteDays=5, minLeadDays=1)
         self.assertIn("deliver it by 12 December 2026", drafts.draft(result, "supplier_expedite", "SHIP-0042", OFF)["text"])
+
+    def test_reply_deadline_respects_zero_and_multi_day_notice(self):
+        result = json.loads(json.dumps(RESULT))
+        shipment = result["decisions"][0]["shipment"]
+        for lead, wanted, reply in ((0, 12, 12), (2, 13, 11)):
+            with self.subTest(lead=lead):
+                shipment.update(committedArrival="2026-12-14", minLeadDays=lead)
+                facts = drafts.draft(result, "supplier_expedite", shipment["shipmentId"], OFF)["facts"]
+                self.assertEqual(facts["requestedArrival"], f"{wanted} December 2026")
+                self.assertEqual(facts["replyBy"], f"{reply} December 2026")
 
     def test_nothing_is_drafted_for_an_action_that_is_not_offered_or_no_longer_helps(self):
         self.assertIsNone(drafts.draft(RESULT, "supplier_expedite", "SHIP-0099", OFF))

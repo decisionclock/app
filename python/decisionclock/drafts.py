@@ -43,11 +43,14 @@ def supplier_expedite(result, shipment_id):
     shipment = decision["shipment"]
     decided_on = date.fromisoformat(decision.get("ordersShownForDecisionOn") or result["asOf"])
     promised = date.fromisoformat(shipment["committedArrival"])
-    wanted = max(promised - timedelta(days=shipment["expediteDays"]), decided_on + timedelta(days=shipment["minLeadDays"]))
+    lead = timedelta(days=shipment["minLeadDays"])
+    wanted = max(promised - timedelta(days=shipment["expediteDays"]), decided_on + lead)
+    # A later decision can still help, but may require a different delivery date.
+    reply_by = min(date.fromisoformat(decision["decideBy"]), wanted - lead)
     items = ", ".join("%s x %s" % (quantity(i["quantity"]), i.get("name") or i["item"]) for i in shipment["items"])
     supplier = shipment.get("supplierName") or shipment["supplier"]
     facts = {"supplier": supplier, "shipmentId": shipment_id, "items": [{"name": i.get("name") or i["item"], "quantity": i["quantity"]} for i in shipment["items"]],
-             "promisedArrival": written(shipment["committedArrival"]), "requestedArrival": written(wanted.isoformat()), "replyBy": written(decision["decideBy"])}
+             "promisedArrival": written(shipment["committedArrival"]), "requestedArrival": written(wanted.isoformat()), "replyBy": written(reply_by.isoformat())}
     subject = "Earlier delivery of shipment %s" % shipment_id
     text = ("Hello,\n\n"
             "We are writing about shipment %s, promised for %s: %s.\n\n"
