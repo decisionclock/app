@@ -289,7 +289,9 @@ class Assistant(unittest.TestCase):
         # The date asked for is the promised one brought forward by the terms of the offer, in words.
         promised, decide_by = date.fromisoformat(shipment["committedArrival"]), date.fromisoformat(offer["decideBy"])
         wanted = max(promised.toordinal() - shipment["expediteDays"], date.fromisoformat(offer["ordersShownForDecisionOn"]).toordinal() + shipment["minLeadDays"])
-        for day in (promised, date.fromordinal(wanted), decide_by):
+        reply_by = min(decide_by, date.fromordinal(wanted - shipment["minLeadDays"]))
+        self.assertEqual(draft["facts"]["replyBy"], "%d %s %d" % (reply_by.day, reply_by.strftime("%B"), reply_by.year))
+        for day in (promised, date.fromordinal(wanted), reply_by):
             self.assertIn("%d %s %d" % (day.day, day.strftime("%B"), day.year), draft["text"])
         self.assertEqual(draft["facts"]["supplier"], shipment["supplierName"])
 
