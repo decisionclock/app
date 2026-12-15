@@ -2,9 +2,9 @@
 
 **TL;DR.** Decision Clock tells a warehouse manager which decisions are about to stop being possible: for each corrective action, such as asking a supplier for an earlier delivery, it shows the last day on which the action still saves orders. It runs on the CrunchCo holiday dataset in InterSystems Supply Chain Orchestrator (SCO), does all four contest tasks with native SCO features, starts with three commands, and is checked by 404 automated tests.
 
-**[Watch the 91-second demo on YouTube](https://www.youtube.com/watch?v=u9A_6X0u1_g)** — Can Sam wait until Monday to call the supplier?
+**[Watch the 91-second demo on YouTube](https://youtu.be/zb644LWEZrE)** — Can Sam wait until Monday to call the supplier?
 
-[![The first view: what to decide today, and until when each action still helps](docs/img/decisions.jpg)](https://www.youtube.com/watch?v=u9A_6X0u1_g)
+[![The first view: what to decide today, and until when each action still helps](docs/img/decisions.jpg)](https://youtu.be/zb644LWEZrE)
 
 **In one minute**
 
@@ -347,5 +347,5 @@ MIT, see [LICENSE](LICENSE).
 | Find a Bug in Supply Chain Orchestrator | | |
 | Online demo | | |
 | Article on Developer Community | | |
-| Video on YouTube | [Decision Clock AI demo (1:31)](https://www.youtube.com/watch?v=u9A_6X0u1_g) | + |
+| Video on YouTube | [Decision Clock AI demo (1:31)](https://youtu.be/zb644LWEZrE) | + |
 | Survey | | |
