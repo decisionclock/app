@@ -1,0 +1,55 @@
+# Public entry point of the demo: HTTPS with an automatic certificate.
+# Everything that is not listed here answers 404, including the IRIS management portal.
+{
+	https_port {$DEMO_HTTPS_PORT}
+}
+
+# Visitors do not sign in: when DEMO_BASIC_AUTH is set (base64 of "user:password" of the demo
+# account, see deploy/harden.sh), the proxy signs every request in as that account and drops
+# whatever login the visitor sent. Left empty, the browser asks for the login instead.
+(demo_login) {
+	header_up Authorization "Basic {$DEMO_BASIC_AUTH}"
+}
+
+# Port 80 serves the certificate challenge and sends people to the HTTPS port.
+http://{$DEMO_HOST} {
+	redir https://{$DEMO_HOST}:{$DEMO_HTTPS_PORT}{uri}
+}
+
+{$DEMO_HOST} {
+	encode gzip
+
+	# The interface and its REST API.
+	@app path /decisionclock/api /decisionclock/api/*
+
+	# The IRIS BI dashboard viewer, read only: the page itself, its two server calls
+	# and static files. The other pages of /csp/sc (analyzer, dialogs, the SCO portal) stay closed.
+	@dashboard path_regexp ^/csp/sc/(_DeepSee\.UserPortal\.DashboardViewer\.zen|%ZEN\.SVGComponent\.svgPage\.cls|%CSP\.Broker\.cls|[A-Za-z0-9_./-]+\.(js|css|png|gif|ico|svg|jpg))$
+
+	# IRIS answers 401 without a WWW-Authenticate header, so a browser shows an error page
+	# instead of asking for the login. The header is added here.
+	handle @app {
+		reverse_proxy webgateway:80 {
+			import demo_login
+			@unauthorized status 401
+			handle_response @unauthorized {
+				header WWW-Authenticate "Basic realm=\"Decision Clock demo\", charset=\"UTF-8\""
+				respond "Sign in with the demo account." 401
+			}
+		}
+	}
+
+	handle @dashboard {
+		reverse_proxy webgateway:80 {
+			import demo_login
+		}
+	}
+
+	handle / {
+		redir * /decisionclock/api/ui
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}

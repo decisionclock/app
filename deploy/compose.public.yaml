@@ -1,0 +1,29 @@
+# Overlay for a public demo host. Used together with compose.yaml:
+#   COMPOSE_FILE=compose.yaml:deploy/compose.public.yaml   (in .env on the host)
+# The SCO and web gateway ports stay on 127.0.0.1. Only the proxy is published,
+# and it passes only the paths listed in deploy/Caddyfile.
+# Run deploy/harden.sh before starting the proxy: the image ships with default passwords.
+services:
+  sco:
+    # A small host shared with other services: SCO may swap, but cannot starve them.
+    mem_limit: ${SCO_MEM_LIMIT:-1300m}
+    memswap_limit: ${SCO_MEMSWAP_LIMIT:-3g}
+
+  proxy:
+    image: caddy:2-alpine
+    depends_on:
+      - webgateway
+    ports:
+      - "80:80"
+      - "${DEMO_HTTPS_PORT:-443}:${DEMO_HTTPS_PORT:-443}"
+    environment:
+      - DEMO_HOST=${DEMO_HOST:?set DEMO_HOST to the public host name}
+      - DEMO_HTTPS_PORT=${DEMO_HTTPS_PORT:-443}
+      # Optional: base64 of "user:password" of the demo account, so visitors need no login.
+      - DEMO_BASIC_AUTH=${DEMO_BASIC_AUTH:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  caddy-data:
