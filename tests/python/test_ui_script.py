@@ -71,8 +71,18 @@ class Layout(unittest.TestCase):
         self.assertIn('id="pick-hint"', self.markup)
         self.assertNotIn("state.selected = plan.decisions.find", self.page)
         legend = re.search(r'<div class="legend">.*?</div>', self.markup, re.S).group(0)
-        self.assertEqual(legend.count("<span>"), 2)
-        self.assertIn("Decide today", legend)
+        # Red is named as the tour and the rows name it, and the striped bars are explained too.
+        self.assertEqual(legend.count("<span>"), 3)
+        self.assertIn("Closes within 2 days", legend)
+        self.assertNotIn("Decide today", legend)
+        self.assertIn("Striped: stock to inspect", legend)
+
+    def test_the_first_view_says_what_the_product_is(self):
+        hero = re.search(r'<div class="hero">.*?</div>', self.markup, re.S).group(0)
+        about = re.search(r'<p class="about">(.*?)</p>', hero, re.S).group(1)
+        self.assertIn("which supply decisions can still save holiday orders, and the last day each one is worth making", about)
+        self.assertIn("InterSystems Supply Chain Orchestrator (SCO)", about)
+        self.assertLess(hero.index('class="about"'), hero.index('id="headline"'))
 
     def test_a_decision_shows_what_to_do_first_and_keeps_the_rest_folded(self):
         panel = re.search(r'<div class="detail" id="detail" hidden>.*?\n    </div>\n', self.markup, re.S).group(0)

@@ -37,6 +37,7 @@
   .hero .sub, .hero .note { color: #d3d8f5; }
   .hero .top { font-size: 19px; line-height: 1.4; margin: 0; max-width: 80ch; }
   .hero .top:empty { display: none; }
+  .hero .about { color: #d3d8f5; font-size: 15px; line-height: 1.4; margin: 0 0 14px; max-width: 100ch; }
   .hero :focus-visible { outline-color: var(--tape); }
   .lead.wide { max-width: 30ch; }
   #fefo .lead, #whatif .lead, #customers .lead { color: var(--ink); font-size: 44px; letter-spacing: -1px; margin-top: 34px; }
@@ -203,6 +204,7 @@
 
   <section id="brief">
     <div class="hero">
+    <p class="about">Decision Clock shows which supply decisions can still save holiday orders, and the last day each one is worth making. The data is the CrunchCo gift basket warehouse in InterSystems Supply Chain Orchestrator (SCO).</p>
     <p class="lead" id="headline">Reading the warehouse…</p>
     <p class="top" id="topline"></p>
     </div>
@@ -219,8 +221,9 @@
     <div id="ineffect"></div>
     <div class="clock" id="clock"></div>
     <div class="legend">
-      <span><i style="background:var(--closing)"></i>Decide today</span>
+      <span><i style="background:var(--closing)"></i>Closes within 2 days</span>
       <span><i style="background:var(--open)"></i>Can wait until the bar ends</span>
+      <span><i style="background:repeating-linear-gradient(135deg, var(--open) 0 4px, #8585f2 4px 8px)"></i>Striped: stock to inspect before it ships</span>
     </div>
     <p class="note" id="pick-hint">Click a row to see why, which orders it affects, and to record what you decided.</p>
 
@@ -464,9 +467,10 @@ function renderHeadline() {
     : "No candidate action was found to evaluate.";
   // With no action to name, the line under the verdict says what the verdict covers.
   if (!top) { $("topline").textContent = done && !soon.length ? "" : evaluatedText(p); return; }
-  const v = top.lateValueAvoidedIfDecidedToday, gain = top.expectedLateAvoidedIfDecidedToday, count = "about " + Math.round(gain) + " fewer late orders";
-  $("topline").textContent = (v > 0.5 ? "It keeps about " + money(roughly(v)) + " of orders on time (" + count + ")." : "It means " + count + ".") +
-    " Decided after " + day(top.decideBy) + " it " + below() + ".";
+  // The last day comes first, then what the action is worth; planned demand is not passed off as placed orders.
+  const v = top.lateValueAvoidedIfDecidedToday, gain = top.expectedLateAvoidedIfDecidedToday, placed = top.lateValueAvoidedPlacedOrders;
+  const worth = v > 0.5 ? " (about " + money(roughly(v)) + " of orders kept on time" + (p.snapshot.planOrders && placed !== undefined ? ", " + money(placed) + " of it in orders customers have placed" : "") + ")" : "";
+  $("topline").textContent = "Decide by " + day(top.decideBy) + ": about " + Math.round(gain) + " fewer late orders" + worth + ". After that day it " + below() + ".";
 }
 
 // Decisions already taken: they are part of the outlook above and are not offered again.

@@ -373,7 +373,7 @@ class Ui(unittest.TestCase):
         status, text = call("ui", root="/decisionclock/api")
         self.assertEqual(status, 200)
         self.assertIn("<title>Decision Clock</title>", text)
-        self.assertIn("Decide today", text)
+        self.assertIn("Closes within 2 days", text)
         self.assertIn("Don't show again", text)  # the first-run tour
 
 

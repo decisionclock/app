@@ -98,6 +98,19 @@ class BelowTheThresholdIsNotZero(unittest.TestCase):
         self.assertIn("less than one late order on average", said["topline"])
         self.assertNotIn("no longer helps", said["topline"])
 
+    def test_the_line_under_the_verdict_opens_with_the_last_day_and_names_the_placed_orders(self):
+        top = page(plan([EXPEDITE_TODAY]))["texts"]["topline"]
+        self.assertTrue(top.startswith("Decide by Sun 13 Dec: about 10 fewer late orders"), top)
+        # 9.79 orders at 400 each, 979 of it in orders customers have placed.
+        self.assertIn("about $3,900 of orders kept on time, $979 of it in orders customers have placed", top)
+        self.assertTrue(top.endswith("After that day it avoids less than one late order on average."), top)
+        self.assertNotIn("Decided after", top)
+
+    def test_without_planned_demand_the_line_does_not_split_the_money(self):
+        top = page(plan([EXPEDITE_TODAY], demand="firm"))["texts"]["topline"]
+        self.assertIn("(about $3,900 of orders kept on time)", top)
+        self.assertNotIn("customers have placed", top)
+
     def test_the_wording_follows_the_threshold_of_the_plan(self):
         result = page(plan([EXPEDITE_TODAY] + SHUT, threshold=0.5), open=[0, 1], tour=True)
         text = everything(result)
