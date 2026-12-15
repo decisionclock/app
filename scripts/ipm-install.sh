@@ -10,6 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 bash scripts/fetch-data.sh
+bash scripts/wait-for-sco.sh
 
 docker compose exec -T sco iris session IRIS -U %SYS <<'EOF'
 if '##class(%Dictionary.CompiledClass).%ExistsId("%IPM.Main") do $system.OBJ.Load("/usr/irissys/dist/install/misc/zpm.xml", "ck-d")

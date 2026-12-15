@@ -51,5 +51,19 @@ class ModuleDescriptor(unittest.TestCase):
             self.assertTrue(os.path.isdir(os.path.join(ROOT, folder)), folder)
 
 
+class InstallScripts(unittest.TestCase):
+    """`make up` returns before SCO accepts sessions, so `make bootstrap` and `make ipm`
+    must both wait for it: on an empty volume the first session otherwise fails with
+    "Instance is not running"."""
+
+    def test_both_install_scripts_wait_for_sco_before_their_first_session(self):
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "scripts", "wait-for-sco.sh")))
+        for name in ("bootstrap.sh", "ipm-install.sh"):
+            with open(os.path.join(ROOT, "scripts", name), encoding="utf-8") as f:
+                script = f.read()
+            self.assertIn("bash scripts/wait-for-sco.sh", script, name)
+            self.assertLess(script.index("bash scripts/wait-for-sco.sh"), script.index("iris session"), name)
+
+
 if __name__ == "__main__":
     unittest.main()
