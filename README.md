@@ -344,7 +344,7 @@ MIT, see [LICENSE](LICENSE).
 | Custom dataset | `data/synthetic/zone-humidity/`, `tools/generate_zone_humidity.py`, `GET /humidity/zones` | + |
 | IPM package | `module.xml`, `make ipm`, `tests/python/test_package.py`; installs from the folder and from a built archive on an empty volume | + (not yet published) |
 | Community Idea implementation | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772): `src/DecisionClock/Pipeline/Log.cls`, cube `DecisionClockPipelineRun`, KPIs `PipelineFailedRuns` and `PipelineSuccessRate`, dashboard widget, `GET /pipelines` | + |
-| Find a Bug in Supply Chain Orchestrator | | |
+| Find a Bug in Supply Chain Orchestrator | [#87](https://github.com/intersystems-community/sco-bug-reports/issues/87) ProductInventoryCube marks lots as expired before their expiration time. [#88](https://github.com/intersystems-community/sco-bug-reports/issues/88) ConsolidatedInventoryCube reports stock at the upper limit as above it. | + |
 | Online demo | | |
 | Article on Developer Community | | |
 | Video on YouTube | [Decision Clock AI demo (1:31)](https://youtu.be/zb644LWEZrE) | + |
