@@ -71,7 +71,12 @@ SHUT = [decision(group="no_longer_helps", gain=0.29), decision(group="no_longer_
 def page(plan_, **more):
     """What the page says for a plan: {"texts": {id: text}, "details": [...], ...}."""
     request = dict({"plan": plan_}, **more)
-    result = subprocess.run(["node", os.path.join(HERE, "ui_harness.js"), PAGE], input=json.dumps(request), capture_output=True, text=True)
+    result = subprocess.run(
+        ["node", os.path.join(HERE, "ui_harness.js"), PAGE],
+        input=json.dumps(request),
+        capture_output=True,
+        encoding="utf-8",
+    )
     if result.returncode != 0:
         raise AssertionError(result.stderr)
     return json.loads(result.stdout)
