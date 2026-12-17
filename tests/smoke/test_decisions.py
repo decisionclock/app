@@ -7,6 +7,8 @@ every decision day that calls the simulator directly (tests/python/test_clock_br
 import csv
 import os
 import sys
+import threading
+import time
 import unittest
 from collections import defaultdict
 from datetime import date
@@ -51,6 +53,21 @@ class Simulations(unittest.TestCase):
         self.assertEqual(body["snapshot"]["placedOrders"], 504)
         self.assertEqual(body["snapshot"]["planOrders"], 0)
         self.assertEqual(body["asOf"], AS_OF)
+
+    def test_a_second_simulation_at_the_same_time_is_refused_as_busy(self):
+        answers = []
+        threads = [threading.Thread(target=lambda: answers.append(api("simulations", "POST", {"iterations": 100, "seed": 7, "pin": False}))) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+            time.sleep(0.5)
+        for thread in threads:
+            thread.join()
+        self.assertEqual(sorted(status for status, _ in answers), [201, 409])
+        refusal = next(body for status, body in answers if status == 409)
+        self.assertEqual(refusal["error"]["code"], "simulation_busy")
+        # Stored results stay readable, and the planner is free again afterwards.
+        self.assertEqual(api("decisions?demand=firm")[0], 200)
+        self.assertEqual(api("simulations", "POST", {"iterations": 20, "seed": 7, "pin": False})[0], 201)
 
     def test_plan_demand_matches_the_csv_route(self):
         status, body = api("simulations", "POST", {"iterations": 20, "seed": 7, "demand": "plan", "pin": False})
