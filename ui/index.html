@@ -52,6 +52,9 @@
   .act.quiet { background: transparent; color: var(--ink); }
   button:disabled { opacity: .5; cursor: wait; }
   .note { color: var(--soft); font-size: 13px; }
+  #waiting { position: sticky; top: 0; z-index: 5; padding: 10px 14px; background: var(--panel); border-bottom: 2px solid var(--signal); color: var(--ink); }
+  #waiting progress { width: 5rem; vertical-align: middle; accent-color: var(--signal); }
+  #elapsed { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .alert { background: var(--panel); border-left: 5px solid var(--closing); padding: 12px 16px; margin-bottom: 20px; }
 
   /* The clock: one row per action, a bar from today to the last day the action still works. */
@@ -200,6 +203,10 @@
   <button class="help" id="tour-open">Show me around</button>
 </header>
 <main>
+  <div id="waiting" class="note" hidden>
+    <progress aria-label="Working"></progress>
+    <span id="wait-message" role="status"></span> · <span id="elapsed" role="timer"></span>
+  </div>
   <div id="error" class="alert" role="alert" hidden></div>
 
   <section id="brief">
@@ -216,6 +223,7 @@
       </span>
       <span class="note" id="runinfo"></span>
       <button class="plainlink" id="rerun">Simulate again</button>
+      <span class="note">A new simulation can take several minutes.</span>
     </div>
 
     <div id="ineffect"></div>
@@ -255,7 +263,7 @@
         <input type="date" id="news-day" required>
         <button class="act quiet" id="news-run">Try it</button>
       </form>
-      <p class="note">A trial run on the same simulated futures as the decisions. Nothing is saved: the plan, the SCO issues and the shipment stay as they are.</p>
+      <p class="note">This comparison runs two simulations and can take several minutes. Your plan, SCO issues and shipment stay unchanged.</p>
       <div id="news-result" aria-live="polite"></div>
     </div>
   </section>
@@ -317,7 +325,29 @@ const moment = stamp => {
   return isNaN(d) ? String(stamp ?? "") : d.toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"}) + ", " + d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", timeZone: "UTC"}) + " UTC";
 };
 const plainError = text => String(text ?? "").replace(/^ERROR #\d+:\s*/, "");
-let ticket = 0;
+let waiting = false;
+function startWait(message) {
+  waiting = true;
+  const started = performance.now();
+  const controls = document.querySelectorAll("#rerun, [data-demand], #news-form button, #news-day, #news-shipment, #reset");
+  controls.forEach(c => c.disabled = true);
+  $("d-resolve").inert = $("news-letter").inert = true;
+  $("wait-message").textContent = message;
+  const tick = () => {
+    const seconds = Math.floor((performance.now() - started) / 1000);
+    $("elapsed").textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") + " elapsed";
+  };
+  tick();
+  $("waiting").hidden = false;
+  const timer = setInterval(tick, 1000);
+  return () => {
+    clearInterval(timer);
+    $("waiting").hidden = true;
+    controls.forEach(c => c.disabled = false);
+    $("d-resolve").inert = $("news-letter").inert = false;
+    waiting = false;
+  };
+}
 let state = {demand: "plan", plan: null, overview: null, selected: null};
 
 // The bar an action has to clear to be offered: the average number of late orders it must
@@ -584,13 +614,15 @@ function renderNewsResult(r) {
 $("news-shipment").onchange = () => { $("news-day").value = newsDay($("news-shipment").selectedOptions[0]); $("news-result").innerHTML = ""; };
 $("news-form").onsubmit = async event => {
   event.preventDefault(); clearError();
+  if (waiting || !state.plan || $("news-read").disabled) return;
   const p = state.plan, q = p.params || {}, body = {demand: state.demand, pin: false, arrivalOverrides: {[$("news-shipment").value]: $("news-day").value}};
   // The same futures as the plan on the page: only the news differs.
   for (const name of ["iterations", "seed", "horizon", "expediteDays", "minLeadDays", "threshold", "forecastShare"]) if (q[name] !== undefined) body[name] = q[name];
-  $("news-run").disabled = true; $("news-result").innerHTML = '<p class="note">Simulating twice, with and without the news: about a minute…</p>';
+  $("news-result").textContent = "";
+  const finish = startWait("Comparing both arrival scenarios. This can take several minutes.");
   try { renderNewsResult(await call("/simulations", {method: "POST", body: JSON.stringify(body)})); }
-  catch (error) { $("news-result").innerHTML = ""; fail(error); }
-  $("news-run").disabled = false;
+  catch (error) { fail(error); }
+  finally { finish(); }
 };
 
 function renderBrief() {
@@ -792,6 +824,7 @@ function renderDetail() {
   $("d-whatif").innerHTML = d.shipment ? '<button type="button" class="plainlink" id="d-whatif-go">What if this shipment comes on another day?</button>' : "";
   if (d.shipment) $("d-whatif-go").onclick = () => {
     show("whatif");
+    if (waiting) return;
     const select = $("news-shipment");
     if ([...select.options].some(o => o.value === d.shipment.shipmentId)) { select.value = d.shipment.shipmentId; select.onchange(); }
   };
@@ -840,17 +873,19 @@ function show(view) {
   scrollTo({top: 0, behavior: "instant"});
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
 }
-async function loadPlan(recalculate) {
-  const mine = ++ticket, controls = document.querySelectorAll("#rerun, [data-demand]");
-  clearError(); controls.forEach(c => c.disabled = true); $("runinfo").textContent = "Simulating, up to 30 seconds…";
+async function loadPlan(recalculate, demand = state.demand) {
+  if (waiting) return;
+  clearError();
+  const finish = startWait(recalculate ? "Simulating. This can take several minutes." : "Loading decisions…");
   try {
-    const plan = recalculate ? await call("/simulations", {method: "POST", body: JSON.stringify({demand: state.demand})}) : await call("/decisions?demand=" + state.demand);
-    if (mine !== ticket) return;  // a newer request has started
+    const plan = recalculate ? await call("/simulations", {method: "POST", body: JSON.stringify({demand})}) : await call("/decisions?demand=" + demand);
+    state.demand = demand;
+    if (state.stale === demand) state.stale = null;
     state.plan = plan;
-    state.selected = null;  // a decision opens when its row is clicked
+    state.selected = null;
     renderBrief(); renderDetail();
-  } catch (error) { fail(error); $("runinfo").textContent = ""; }
-  controls.forEach(c => c.disabled = false);
+  } catch (error) { fail(error); }
+  finally { finish(); }
 }
 
 // First-run tour. Each step points at one part of the page; the choice not to see it again
@@ -859,7 +894,7 @@ const TOUR = [
   {at: "#headline", title: "The verdict", text: "One sentence for the morning: the most urgent action, what it is worth and the last day it is still worth deciding."},
   {at: "#clock", title: "The decision calendar", text: () => "Each row is one action you could take. Its bar ends on the last day the action still " + reaches() + ". Red closes within two days, blue can wait. Click a row to see why, which orders it helps, and to record what you decided."},
   {at: ".controls .switch", title: "Which demand to plan for", text: "Placed orders only, or placed orders plus the part of the demand plan customers have not ordered yet. Planned demand is always labelled as such."},
-  {at: "#rerun", title: "Simulate again", text: "Replays the warehouse in 200 possible futures with the supplier delays seen in the past. It takes about 20 seconds."},
+  {at: "#rerun", title: "Simulate again", text: "Replays the warehouse in 200 possible futures with the supplier delays seen in the past. This can take several minutes. You can keep exploring the current results while you wait."},
   {at: "nav", title: "The other pages", text: "What if: try news from a supplier before deciding. Customers: placed orders likely to ship late that none of the evaluated actions helps, with a draft notice. Warehouse: the SCO figures and humidity by storage zone. Next lot: which lot of an item ships next."},
 ];
 const TOUR_KEY = "decisionclock.tour.hidden";
@@ -940,7 +975,7 @@ $("tour-open").onclick = startTour;
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.view));
 addEventListener("hashchange", () => show(location.hash.slice(1)));
-document.querySelectorAll("[data-demand]").forEach(b => b.onclick = () => { state.demand = b.dataset.demand; const again = state.stale === state.demand; if (again) state.stale = null; loadPlan(again); });
+document.querySelectorAll("[data-demand]").forEach(b => b.onclick = () => loadPlan(state.stale === b.dataset.demand, b.dataset.demand));
 $("rerun").onclick = () => loadPlan(true);
 $("clock").addEventListener("click", event => {
   const row = event.target.closest("[data-open], [data-inspect]");
@@ -971,7 +1006,7 @@ $("reset").onclick = async () => {
   delete button.dataset.armed; button.textContent = "Start over"; clearError();
   try {
     const r = await call("/decisions/reset", {method: "POST", body: "{}"});
-    $("reset-note").textContent = r.reset ? r.reset + (r.reset === 1 ? " decision forgotten." : " decisions forgotten.") + " Simulating again." : "Nothing was recorded.";
+    $("reset-note").textContent = r.reset ? r.reset + (r.reset === 1 ? " decision forgotten." : " decisions forgotten.") : "Nothing was recorded.";
     if (r.reset) { state.selected = null; otherModeIsStale(); loadPlan(true); }
   } catch (error) { fail(error); }
 };

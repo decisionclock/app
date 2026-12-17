@@ -45,7 +45,7 @@ const context = {
   document: {getElementById: element, querySelector: element, querySelectorAll: () => [], createElement: tag => element("new " + tag + " " + Math.random()), body: element("body"), activeElement: null},
   location: {pathname: "/ui", hash: "", search: ""}, history: {replaceState() {}}, navigator: {clipboard: {writeText: () => Promise.resolve()}},
   localStorage: {getItem: () => "1", setItem() {}}, fetch: fetchStub, scrollTo() {}, addEventListener() {}, innerHeight: 800, innerWidth: 1200,
-  console, setTimeout, Promise, Intl, Date, Math, JSON, Object, Array, String, Number, RegExp, Error, encodeURIComponent,
+  console, performance, setTimeout, setInterval, clearInterval, Promise, Intl, Date, Math, JSON, Object, Array, String, Number, RegExp, Error, encodeURIComponent,
 };
 vm.createContext(context);
 vm.runInContext(script, context);

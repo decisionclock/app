@@ -149,6 +149,7 @@ ClassMethod Simulate() As %Status
     try {
         set body = ##class(DecisionClock.Simulation).Run(params)
     } catch ex {
+        if ex.Code = 5002 return ..Fail(409, "simulation_busy", "A simulation is already running. You can browse saved results and try again in a few minutes.")
         return ..Fail(500, "internal_error", ex.DisplayString())
     }
     return ..Send(201, body)
@@ -168,9 +169,11 @@ ClassMethod Decisions() As %Status
 {
     set demand = $get(%request.Data("demand", 1), "firm")
     if (demand '= "firm") && (demand '= "plan") return ..Fail(400, "invalid_demand", "demand must be 'firm' or 'plan'.")
+    set %response.Timeout = ..#RUNTIMEOUT
     try {
         set body = ##class(DecisionClock.Simulation).Latest(demand)
     } catch ex {
+        if ex.Code = 5002 return ..Fail(409, "simulation_busy", "A simulation is already running. You can browse saved results and try again in a few minutes.")
         return ..Fail(500, "internal_error", ex.DisplayString())
     }
     return ..Send(200, body)

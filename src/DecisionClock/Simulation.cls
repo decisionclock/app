@@ -79,6 +79,21 @@ ClassMethod Exposed() As %DynamicArray
 /// Runs the plan and stores it. params must have passed Validate.
 ClassMethod Run(params As %DynamicObject) As %DynamicObject
 {
+    // Only calculations compete for this lock. Latest can still serve a stored plan.
+    lock +^DecisionClock.Result("running"):0
+    if '$test throw ##class(%Exception.General).%New("DecisionClock", 5002, , "A simulation is already running.")
+    try {
+        set result = ..Calculate(params)
+    } catch ex {
+        lock -^DecisionClock.Result("running")
+        throw ex
+    }
+    lock -^DecisionClock.Result("running")
+    return result
+}
+
+ClassMethod Calculate(params As %DynamicObject) As %DynamicObject [ Private ]
+{
     set started = $zhorolog
     // Decisions already accepted are part of the baseline of every run.
     set params.accepted = ##class(DecisionClock.Twin.Issues).Accepted()
