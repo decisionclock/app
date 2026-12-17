@@ -290,7 +290,7 @@ Measured in the container: a decision plan with 200 simulated futures takes abou
 
 ### Install from this checkout
 
-The public release is pending. To try `decision-clock` 1.0.0 now, run these commands from the repository root on a fresh local stack.
+To install `decision-clock` 1.0.0 from the source code, run these commands from the repository root on a fresh local stack.
 
 ```bash
 make up
@@ -298,11 +298,11 @@ make ipm         # instead of make bootstrap; same result, installed through IPM
 make check
 ```
 
-### Install from the community registry after publication
+### Install from the community registry
 
-We tested the install command on a clean SCO 2026.1-1.7.3 instance using a local IPM filesystem repository populated from the built archive. The public registry install still needs verification after release.
+`decision-clock` 1.0.0 is published in the [InterSystems community registry](https://pm.community.intersystems.com/packages/decision-clock/latest/manifest). Before the release, we tested the install command on a clean SCO 2026.1-1.7.3 instance using a local IPM filesystem repository populated from the built archive.
 
-Use a separate fresh local stack for this check. From the repository root, start SCO and open an IRIS session without running `make ipm` or `make bootstrap`.
+Use a separate fresh local stack for this install. From the repository root, start SCO and open an IRIS session without running `make ipm` or `make bootstrap`.
 
 ```bash
 make up
@@ -319,7 +319,7 @@ zn "SC"
 zpm "repo -list"
 ```
 
-If IPM prints `No repositories found`, run `zpm "repo -r -n registry -url https://pm.community.intersystems.com/"`. The SCO container needs network access to the registry. Once the registry is available, run these commands at the `SC>` prompt.
+If IPM prints `No repositories found`, run `zpm "repo -r -n registry -url https://pm.community.intersystems.com/"`. The SCO container needs network access to the registry. Then run these commands at the `SC>` prompt.
 
 ```objectscript
 zpm "install decision-clock"
@@ -371,7 +371,6 @@ The contest dataset is downloaded by `scripts/fetch-data.sh` and is not stored i
 - **How accurate the forecast is, is only partly known.** The arrival forecast for a shipment was scored on four past days of the contest data, from what was known on each day ([docs/DELAY_VALIDATION.md](docs/DELAY_VALIDATION.md), repeat with `python3 tools/validate_delays.py`): it does better than taking the committed date or the ETA as certain, a supplier's own history does no better than all suppliers together, and it is too sure at both ends. The late-order figures are not validated against outcomes: that needs the stock of a past day and what happened to the orders afterwards, and the data holds one snapshot. Planned demand is an assumption, never an outcome. Passing tests and a repeatable example show the calculation is consistent, not that it is accurate.
 - A full run takes about 3 seconds on placed orders and about 18 seconds with plan demand (200 futures, Apple Silicon laptop); it runs inside the request.
 - Expedite cost and late penalties are not in the data, so nothing is ranked by profit. Rows are ordered by urgency (the last day an action still works) and, within the same urgency, by the value of the orders kept on time, then by their number. Each row shows the value of the orders it keeps on time: a placed order counts with its order value, planned demand with the price the kit has on placed orders. That is order value, not profit.
-- The IPM package installs from a checkout, a built archive or a local IPM repository. Public release is pending.
 
 ## Team
 
@@ -392,11 +391,11 @@ MIT, see [LICENSE](LICENSE).
 | Embedded Python | `python/decisionclock/`, `src/DecisionClock/Py.cls`, `src/DecisionClock/Setup.cls` | + |
 | Docker container usage | `compose.yaml`, `Makefile` | + |
 | Custom dataset | `data/synthetic/zone-humidity/`, `tools/generate_zone_humidity.py`, `GET /humidity/zones` | + |
-| IPM Package Deployment | [Install and verify](#install-as-an-ipm-package) · `zpm "install decision-clock"` tested with a local IPM repository | Pending publication |
+| IPM Package Deployment | [Install and verify](#install-as-an-ipm-package) · `zpm "install decision-clock"` · [package in the public registry](https://pm.community.intersystems.com/packages/decision-clock/latest/manifest) | + |
 | Community Idea implementation | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772): `src/DecisionClock/Pipeline/Log.cls`, cube `DecisionClockPipelineRun`, KPIs `PipelineFailedRuns` and `PipelineSuccessRate`, dashboard widget, `GET /pipelines` | + |
 | Find a Bug in Supply Chain Orchestrator | [#87](https://github.com/intersystems-community/sco-bug-reports/issues/87) ProductInventoryCube marks lots as expired before their expiration time. [#88](https://github.com/intersystems-community/sco-bug-reports/issues/88) ConsolidatedInventoryCube reports stock at the upper limit as above it. | + |
 | BI tools usage: Power BI | [Power BI report](powerbi/README.md): `powerbi/DecisionClock.pbix`, four pages (Decisions, Suppliers, Stock, Late orders) over SQL views in the schema `DecisionClock_Report` | + |
 | Online demo | [38-244-190-116.sslip.io](https://38-244-190-116.sslip.io), no sign-in · `deploy/` | + |
 | Article on Developer Community | | |
 | Video on YouTube | [Decision Clock AI demo (1:31)](https://youtu.be/zb644LWEZrE) | + |
-| Survey | | |
+| Survey | Contest survey completed by the team | + |
