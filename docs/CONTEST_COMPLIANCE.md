@@ -1,6 +1,6 @@
 # Contest compliance
 
-How each requirement of the InterSystems "Holiday Rush Supply Chain" contest is met, and how to check it. All commands assume a bootstrapped stack (`make up && make bootstrap`). Status is as of 11 December 2026.
+How each requirement of the InterSystems "Holiday Rush Supply Chain" contest is met, and how to check it. All commands assume a bootstrapped stack (`make up && make bootstrap`). Status is as of 17 December 2026.
 
 ## Required
 
@@ -21,13 +21,15 @@ How each requirement of the InterSystems "Holiday Rush Supply Chain" contest is 
 | Embedded Python | `python/decisionclock/`, called through `src/DecisionClock/Py.cls` | `tests/python`, and any REST route that computes (next lot, humidity, simulations) | Done |
 | Docker | `compose.yaml`, `Makefile` | `make up && make bootstrap && make check` | Done |
 | Custom dataset | `data/synthetic/zone-humidity/`, `tools/generate_zone_humidity.py` | `GET /decisionclock/api/humidity/zones`; `tests/python/test_zones.py`; `tests/smoke/test_zones.py` | Done |
-| Community Idea | DPI-I-772, `src/DecisionClock/Pipeline/Log.cls` and what is built on it | `GET /decisionclock/api/pipelines`; `tests/smoke/test_pipelines.py` | Done; the idea's status on the Ideas Portal still to be confirmed |
+| Community Idea | DPI-I-772, `src/DecisionClock/Pipeline/Log.cls` and what is built on it | `GET /decisionclock/api/pipelines`; `tests/smoke/test_pipelines.py` | Done; the idea is marked "Community Opportunity" on the Ideas Portal (checked 17 December 2026) |
 | IPM package | `module.xml`, `scripts/ipm-install.sh` | `make reset && make up && make ipm && make check` | Installs from the folder and from a built archive; not yet published in a registry |
 | Power BI | [`powerbi/`](../powerbi/README.md): `DecisionClock.pbix` and the SQL views in `DecisionClock_Report` it reads | Open the `.pbix` in Power BI Desktop; to refresh from SCO, follow `powerbi/README.md`; `tests/objectscript/ReportViewsTest.cls` | Done |
-| Bug reports for SCO | | | Not filed |
-| Articles, video, survey | | | Not done |
+| Bug reports for SCO | [#87](https://github.com/intersystems-community/sco-bug-reports/issues/87), [#88](https://github.com/intersystems-community/sco-bug-reports/issues/88) | Follow the steps in each report | Filed |
+| Online demo | <https://38-244-190-116.sslip.io>, `deploy/` | Open the link; no sign-in | Done |
+| Video | <https://youtu.be/zb644LWEZrE> | Watch it (1:31) | Done |
+| Articles, survey | | | Not done |
 
-Not claimed: online demo, Tableau.
+Not claimed: Tableau.
 
 ## Things a judge should know
 

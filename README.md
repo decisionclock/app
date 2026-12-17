@@ -373,6 +373,14 @@ The contest dataset is downloaded by `scripts/fetch-data.sh` and is not stored i
 - Expedite cost and late penalties are not in the data, so nothing is ranked by profit. Rows are ordered by urgency (the last day an action still works) and, within the same urgency, by the value of the orders kept on time, then by their number. Each row shows the value of the orders it keeps on time: a placed order counts with its order value, planned demand with the price the kit has on placed orders. That is order value, not profit.
 - The IPM package installs from a checkout, a built archive or a local IPM repository. Public release is pending.
 
+## Team
+
+Developer Community profiles:
+
+- [Anastasia Samoilova](https://community.intersystems.com/user/anastasia-samoilova)
+- [Nikolai Semenov](https://community.intersystems.com/user/nicks)
+- [Leonardo Carvalho](https://community.intersystems.com/user/leonardo-bastos)
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
