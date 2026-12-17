@@ -23,10 +23,11 @@ How each requirement of the InterSystems "Holiday Rush Supply Chain" contest is 
 | Custom dataset | `data/synthetic/zone-humidity/`, `tools/generate_zone_humidity.py` | `GET /decisionclock/api/humidity/zones`; `tests/python/test_zones.py`; `tests/smoke/test_zones.py` | Done |
 | Community Idea | DPI-I-772, `src/DecisionClock/Pipeline/Log.cls` and what is built on it | `GET /decisionclock/api/pipelines`; `tests/smoke/test_pipelines.py` | Done; the idea's status on the Ideas Portal still to be confirmed |
 | IPM package | `module.xml`, `scripts/ipm-install.sh` | `make reset && make up && make ipm && make check` | Installs from the folder and from a built archive; not yet published in a registry |
+| Power BI | [`powerbi/`](../powerbi/README.md): `DecisionClock.pbix` and the SQL views in `DecisionClock_Report` it reads | Open the `.pbix` in Power BI Desktop; to refresh from SCO, follow `powerbi/README.md`; `tests/objectscript/ReportViewsTest.cls` | Done |
 | Bug reports for SCO | | | Not filed |
 | Articles, video, survey | | | Not done |
 
-Not claimed: online demo, Power BI or Tableau.
+Not claimed: online demo, Tableau.
 
 ## Things a judge should know
 
