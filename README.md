@@ -4,6 +4,8 @@
 
 **[Watch the 91-second demo on YouTube](https://youtu.be/zb644LWEZrE)** — Can Sam wait until Monday to call the supplier?
 
+**[Try the live demo](https://38-244-190-116.sslip.io)** — no sign-in. It runs on a small shared server: a new simulation takes several minutes there, only one runs at a time, and the decisions visitors record are reset every night at 04:00 UTC.
+
 [![The first view: what to decide today, and until when each action still helps](docs/img/decisions.jpg)](https://youtu.be/zb644LWEZrE)
 
 **In one minute**
@@ -386,7 +388,7 @@ MIT, see [LICENSE](LICENSE).
 | Community Idea implementation | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772): `src/DecisionClock/Pipeline/Log.cls`, cube `DecisionClockPipelineRun`, KPIs `PipelineFailedRuns` and `PipelineSuccessRate`, dashboard widget, `GET /pipelines` | + |
 | Find a Bug in Supply Chain Orchestrator | [#87](https://github.com/intersystems-community/sco-bug-reports/issues/87) ProductInventoryCube marks lots as expired before their expiration time. [#88](https://github.com/intersystems-community/sco-bug-reports/issues/88) ConsolidatedInventoryCube reports stock at the upper limit as above it. | + |
 | BI tools usage: Power BI | [Power BI report](powerbi/README.md): `powerbi/DecisionClock.pbix`, four pages (Decisions, Suppliers, Stock, Late orders) over SQL views in the schema `DecisionClock_Report` | + |
-| Online demo | | |
+| Online demo | [38-244-190-116.sslip.io](https://38-244-190-116.sslip.io), no sign-in · `deploy/` | + |
 | Article on Developer Community | | |
 | Video on YouTube | [Decision Clock AI demo (1:31)](https://youtu.be/zb644LWEZrE) | + |
 | Survey | | |
