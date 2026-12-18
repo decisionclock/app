@@ -27,7 +27,7 @@ How each requirement of the InterSystems "Holiday Rush Supply Chain" contest is 
 | Bug reports for SCO | [#87](https://github.com/intersystems-community/sco-bug-reports/issues/87), [#88](https://github.com/intersystems-community/sco-bug-reports/issues/88) | Follow the steps in each report | Filed |
 | Online demo | <https://38-244-190-116.sslip.io>, `deploy/` | Open the link; no sign-in | Done |
 | Video | <https://youtu.be/zb644LWEZrE> | Watch it (1:31) | Done |
-| Articles | | | Submitted, waiting for moderation |
+| Articles | [English article](https://community.intersystems.com/post/decision-clock-which-supply-chain-decisions-expire-first) | | English published; Spanish translation waiting for moderation |
 | Survey | | | Done |
 
 Not claimed: Tableau.

@@ -396,6 +396,6 @@ MIT, see [LICENSE](LICENSE).
 | Find a Bug in Supply Chain Orchestrator | [#87](https://github.com/intersystems-community/sco-bug-reports/issues/87) ProductInventoryCube marks lots as expired before their expiration time. [#88](https://github.com/intersystems-community/sco-bug-reports/issues/88) ConsolidatedInventoryCube reports stock at the upper limit as above it. | + |
 | BI tools usage: Power BI | [Power BI report](powerbi/README.md): `powerbi/DecisionClock.pbix`, four pages (Decisions, Suppliers, Stock, Late orders) over SQL views in the schema `DecisionClock_Report` | + |
 | Online demo | [38-244-190-116.sslip.io](https://38-244-190-116.sslip.io), no sign-in · `deploy/` | + |
-| Article on Developer Community | | |
+| Article on Developer Community | [Decision Clock: which supply chain decisions expire first](https://community.intersystems.com/post/decision-clock-which-supply-chain-decisions-expire-first) | + |
 | Video on YouTube | [Decision Clock AI demo (1:31)](https://youtu.be/zb644LWEZrE) | + |
 | Survey | Contest survey completed by the team | + |
